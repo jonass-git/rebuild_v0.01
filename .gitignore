@@ -1,0 +1,17 @@
+# Dependencias
+node_modules/
+
+# Certificados TLS locales (no subir claves privadas)
+*.pem
+*.key
+
+# Capturas temporales de verificación QA
+qa-screenshots/
+
+# Archivos internos del entorno/agente
+.agents/
+
+# Sistema y logs
+.DS_Store
+Thumbs.db
+*.log

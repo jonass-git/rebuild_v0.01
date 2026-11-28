@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Villa Pinar — Presentación 3D & Tour Arquitectónico Interactivo</title>
+  <meta name="description" content="Villa Pinar: Residencia contemporánea de 220 m² integrada en un pinar mediterráneo. Recorrido 3D con scroll y tour interactivo en tiempo real." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4a359' stroke-width='2'%3E%3Cpath d='M3 21h18M5 21V9l7-5 7 5v12'/%3E%3C/svg%3E" />
+
+  <!-- Architectural Typography (Cinzel + Plus Jakarta Sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+
+  <!-- Open-Source ES Module Import Map (Works Locally & Hosted on the Web) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.15.1/index.js",
+        "gsap/": "https://cdn.jsdelivr.net/npm/gsap@3.15.1/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 1. PERSISTENT FULLSCREEN 3D WEBGL WORLD -->
+  <div id="webgl-viewport" aria-label="Escena 3D en vivo de Villa Pinar">
+    <canvas id="webgl-canvas"></canvas>
+  </div>
+
+  <!-- 2. TOP ARCHITECTURAL HEADER BAR -->
+  <header class="top-header">
+    <div class="brand-identity">
+      <div class="brand-crest" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" />
+        </svg>
+      </div>
+      <div class="brand-titles">
+        <span class="brand-name">VILLA PINAR</span>
+        <span class="brand-tag">Residencia Contemporánea · 220 m² · Escala 1:1</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="scroll-progress-pill glass-panel" aria-label="Progreso del recorrido">
+        <span>RECORRIDO</span>
+        <div class="progress-track">
+          <div id="scroll-progress-fill"></div>
+        </div>
+        <span id="scroll-progress-pct">0%</span>
+      </div>
+
+      <button type="button" class="btn-header-tour" id="btn-header-enter-tour">
+        <span>Tour Libre 3D</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 12h14M13 5l7 7-7 7" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3. IMMEDIATE EDITORIAL HERO OVERLAY (Transparent, non-blocking live 3D view) -->
+  <section id="hero-editorial-overlay" aria-label="Presentación Principal Villa Pinar">
+    <div class="hero-editorial-inner">
+      <span class="hero-kicker">ARQUITECTURA MEDITERRÁNEA · 3D EN VIVO</span>
+      <h1 class="hero-main-title">VILLA PINAR</h1>
+      <p class="hero-lead">
+        Una residencia unifamiliar de 220 m² proyectada entre pinos piñoneros, donde el hormigón visto tableado,
+        el roble natural de gran formato y el travertino apomazado se funden con la luz del Mediterráneo.
+      </p>
+      <div class="scroll-invitation">
+        <div class="scroll-mouse-icon" aria-hidden="true">
+          <div class="scroll-mouse-wheel"></div>
+        </div>
+        <span>Desliza para recorrer la villa</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. CLICKABLE CHAPTER PROGRESS RAIL -->
+  <nav id="chapter-rail-nav" aria-label="Capítulos del recorrido arquitectónico">
+    <ul id="chapter-rail-list" class="glass-panel"></ul>
+  </nav>
+
+  <!-- 5. SCROLLYTELLING CHAPTERS CONTAINER (Populated by js/main.js from SCROLL_CHAPTERS) -->
+  <main id="scroll-story-container">
+    <div id="scroll-chapters"></div>
+  </main>
+
+  <!-- 6. PERSISTENT FLOATING MATERIAL & LIGHTING DOCK (Accessible in every section & in Tour Mode) -->
+  <aside id="environment-floating-dock" class="glass-panel" aria-label="Selector en tiempo real de Materiales e Iluminación">
+    <div class="dock-group" role="group" aria-label="Estilo y Materiales Interiores">
+      <span class="dock-group-label">Materiales</span>
+      <button type="button" class="dock-pill-btn active" data-material-palette="moderno" aria-pressed="true">
+        Moderno
+      </button>
+      <button type="button" class="dock-pill-btn" data-material-palette="escandinavo" aria-pressed="false">
+        Escandinavo
+      </button>
+      <button type="button" class="dock-pill-btn" data-material-palette="warmLuxury" aria-pressed="false">
+        Warm Luxury
+      </button>
+    </div>
+
+    <div class="dock-divider" aria-hidden="true"></div>
+
+    <div class="dock-group" role="group" aria-label="Iluminación y Hora del Día">
+      <span class="dock-group-label">Luz</span>
+      <button type="button" class="dock-pill-btn" data-light-preset="morning" aria-pressed="false">
+        Mañana
+      </button>
+      <button type="button" class="dock-pill-btn" data-light-preset="noon" aria-pressed="false">
+        Mediodía
+      </button>
+      <button type="button" class="dock-pill-btn active" data-light-preset="sunset" aria-pressed="true">
+        Atardecer
+      </button>
+      <button type="button" class="dock-pill-btn" data-light-preset="night" aria-pressed="false">
+        Noche
+      </button>
+    </div>
+
+    <div class="dock-divider vr-dock-divider" aria-hidden="true"></div>
+
+    <div class="dock-group vr-dock-group vr-fallback" id="vr-button-slot" role="group" aria-label="Realidad Virtual WebXR"></div>
+  </aside>
+
+  <!-- 7. FULL INTERACTIVE TOUR HUD (1st Person, Dollhouse, Guided Tour, Minimap, Doors, Joystick) -->
+  <section id="interactive-tour-hud" aria-hidden="true" aria-label="Controles del Tour Interactivo">
+    <!-- Top Submode Switcher -->
+    <div class="tour-top-bar glass-panel hud-interactive" role="toolbar" aria-label="Modos de cámara del tour">
+      <button type="button" class="tour-submode-btn active" data-tour-submode="walk" aria-pressed="true">
+        1ª Persona (Caminar)
+      </button>
+      <button type="button" class="tour-submode-btn" data-tour-submode="dollhouse" aria-pressed="false">
+        Vista Dollhouse (Maqueta 3D)
+      </button>
+      <button type="button" class="tour-submode-btn" data-tour-submode="autotour" aria-pressed="false">
+        Tour Guiado Automático
+      </button>
+      <button type="button" class="tour-submode-btn" id="btn-back-to-scroll">
+        Volver a Presentación Scroll
+      </button>
+    </div>
+
+    <!-- Dollhouse Level Selector -->
+    <div id="dollhouse-level-controls" class="glass-panel hud-interactive hidden" role="group" aria-label="Niveles de maqueta Dollhouse">
+      <button type="button" class="level-btn active" data-dollhouse-level="no-roof">
+        Planta Sin Techo
+      </button>
+      <button type="button" class="level-btn" data-dollhouse-level="cutaway">
+        Planta Interior (Corte)
+      </button>
+      <button type="button" class="level-btn" data-dollhouse-level="roof">
+        Cubierta Completa
+      </button>
+    </div>
+
+    <!-- Left Status & Keyboard/Touch Hints -->
+    <div class="tour-left-panel">
+      <div class="current-room-badge glass-panel">
+        <span class="room-badge-kicker">ESTANCIA ACTUAL</span>
+        <span id="hud-current-room-name">Terraza & Piscina · 115 m²</span>
+      </div>
+
+      <div id="walk-controls-hint" class="glass-panel">
+        <div><span class="key-cap">W</span> <span class="key-cap">A</span> <span class="key-cap">S</span> <span class="key-cap">D</span> / Flechas — Caminar</div>
+        <div><span class="key-cap">Shift</span> — Correr · <span class="key-cap">Arrastrar Ratón</span> — Mirar</div>
+        <div><span class="key-cap">E</span> o Clic en Puerta — Abrir / Cerrar</div>
+      </div>
+    </div>
+
+    <!-- Interactive Door Prompt -->
+    <button type="button" id="door-interaction-prompt" class="hud-interactive hidden">
+      <span id="door-prompt-text">[E] Abrir / Cerrar Puerta</span>
+    </button>
+
+    <!-- Dollhouse Floating 3D Room Pins -->
+    <div id="dollhouse-labels-container" class="hidden"></div>
+
+    <!-- Mobile Virtual Touch Joystick (<= 900px) -->
+    <div id="mobile-joystick-zone" class="hud-interactive" aria-label="Joystick virtual de movimiento">
+      <div id="mobile-joystick-knob"></div>
+    </div>
+
+    <!-- Interactive 2D Floor Plan Minimap -->
+    <div class="minimap-card glass-panel hud-interactive">
+      <div class="minimap-header">
+        <span>Minimapa 2D · Clic para ir</span>
+        <span>1:100</span>
+      </div>
+      <canvas id="minimap-canvas" width="240" height="220"></canvas>
+    </div>
+  </section>
+
+  <!-- 8. ORIGINAL PHOTO REFERENCE COMPARATOR MODAL -->
+  <div id="ref-photo-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ref-photo-caption">
+    <div class="ref-modal-dialog glass-panel">
+      <div class="ref-modal-bar">
+        <span id="ref-photo-caption">Fotografía de Referencia Original</span>
+        <button type="button" id="ref-photo-close">Cerrar ✕</button>
+      </div>
+      <img id="ref-photo-img" src="./fotos-casa/Modern_minimalist_house_exterior_572a690a.jpg" alt="Referencia arquitectónica de Villa Pinar" />
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

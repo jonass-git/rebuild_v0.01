@@ -1,0 +1,1189 @@
+/**
+ * VILLA PINAR — Luxury Architectural UI & Design System Tokens
+ * Combines Liquid Glass Editorial UI, Cinzel + Plus Jakarta Sans Typography & Emil Kowalski Motion Polish
+ */
+
+:root {
+  /* Primitive Tokens */
+  --gold-400: #e5be83;
+  --gold-500: #d4a359;
+  --gold-600: #b6843c;
+  --slate-950: #0a0e14;
+  --slate-900: #121822;
+  --slate-800: #1d2633;
+  --cream-50: #faf7f2;
+  --cream-100: #f0ebe1;
+  --cream-300: #cfc5b4;
+  --teal-400: #38bdf8;
+  --emerald-400: #34d399;
+
+  /* Semantic Tokens */
+  --bg-glass: rgba(14, 18, 24, 0.68);
+  --bg-glass-strong: rgba(12, 16, 22, 0.84);
+  --bg-glass-pill: rgba(255, 250, 242, 0.08);
+  --border-glass: rgba(255, 248, 235, 0.16);
+  --border-gold: rgba(212, 163, 89, 0.48);
+  --text-primary: var(--cream-50);
+  --text-secondary: rgba(240, 235, 225, 0.78);
+  --text-muted: rgba(207, 197, 180, 0.62);
+  --accent-primary: var(--gold-500);
+  --accent-hover: var(--gold-400);
+
+  /* Typography */
+  --font-display: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Motion Curves (Emil Design Eng & Motion Design) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-premium: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: auto;
+  background-color: var(--slate-950);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: var(--slate-950);
+}
+
+body.tour-mode-active {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+/* ============================================================================
+   1. PERSISTENT 3D WEBGL VIEWPORT
+   ============================================================================ */
+#webgl-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+#webgl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+/* Shared Liquid Glass Surface */
+.glass-panel {
+  background: var(--bg-glass);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid var(--border-glass);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+button {
+  font-family: var(--font-sans);
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--gold-400);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+   2. TOP ARCHITECTURAL HEADER & SCROLL PROGRESS BAR
+   ============================================================================ */
+.top-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px;
+  background: linear-gradient(180deg, rgba(8, 12, 18, 0.82) 0%, rgba(8, 12, 18, 0) 100%);
+  pointer-events: none;
+}
+
+.top-header > * {
+  pointer-events: auto;
+}
+
+.brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-crest {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(212, 163, 89, 0.16);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-400);
+}
+
+.brand-titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--cream-50);
+}
+
+.brand-tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.scroll-progress-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+}
+
+.progress-track {
+  width: 88px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+#scroll-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-500), var(--gold-400));
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.btn-header-tour {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(212, 163, 89, 0.18);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-400);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-header-tour:hover {
+    background: var(--gold-500);
+    color: var(--slate-950);
+  }
+}
+
+/* ============================================================================
+   3. IMMEDIATE LIVE 3D HERO EDITORIAL OVERLAY
+   ============================================================================ */
+#hero-editorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 48px 104px;
+  background:
+    linear-gradient(20deg, rgba(6, 10, 15, 0.78) 0%, rgba(6, 10, 15, 0.36) 38%, rgba(6, 10, 15, 0) 68%),
+    radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0) 44%, rgba(6, 10, 15, 0.48) 100%);
+  transition: opacity 450ms var(--ease-out), transform 450ms var(--ease-out);
+}
+
+#hero-editorial-overlay.hero-hidden,
+body.tour-mode-active #hero-editorial-overlay {
+  opacity: 0;
+  transform: translateY(-16px);
+  pointer-events: none;
+}
+
+.hero-editorial-inner {
+  max-width: 680px;
+}
+
+.hero-kicker {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.62);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-400);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.hero-main-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw, 4.3rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  color: var(--cream-50);
+  text-shadow: 0 10px 32px rgba(0, 0, 0, 0.65);
+  margin-bottom: 12px;
+}
+
+.hero-lead {
+  font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+  line-height: 1.6;
+  color: var(--cream-100);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.75);
+  max-width: 58ch;
+}
+
+.scroll-invitation {
+  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.72);
+  border: 1px solid var(--border-glass);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-400);
+}
+
+.scroll-mouse-icon {
+  width: 18px;
+  height: 28px;
+  border: 1.5px solid var(--gold-400);
+  border-radius: 10px;
+  position: relative;
+}
+
+.scroll-mouse-wheel {
+  width: 3px;
+  height: 6px;
+  background: var(--gold-400);
+  border-radius: 2px;
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: scrollWheelPulse 1.8s infinite var(--ease-in-out);
+}
+
+@keyframes scrollWheelPulse {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  70% {
+    opacity: 0.2;
+    transform: translate(-50%, 9px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 11px);
+  }
+}
+
+/* ============================================================================
+   4. SCROLLYTELLING CHAPTERS & SIDE NAVIGATION RAIL
+   ============================================================================ */
+#scroll-story-container {
+  position: relative;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#hero-scroll-stage {
+  height: 75dvh;
+  width: 100%;
+}
+
+body.tour-mode-active #scroll-story-container,
+body.tour-mode-active #chapter-rail-nav,
+body.tour-mode-active .scroll-progress-pill,
+body.tour-mode-active .btn-header-tour {
+  display: none;
+}
+
+.scroll-chapter {
+  min-height: 112dvh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 84px 86px 94px 42px;
+}
+
+.scroll-chapter.align-left {
+  justify-content: flex-start;
+}
+
+.scroll-chapter.align-right {
+  justify-content: flex-end;
+}
+
+.scroll-chapter.chapter-finale {
+  justify-content: center;
+  min-height: 120dvh;
+}
+
+.chapter-card {
+  pointer-events: auto;
+  width: min(100%, 368px);
+  padding: 20px 22px;
+  border-radius: 18px;
+  transition: border-color 300ms var(--ease-out), transform 300ms var(--ease-out);
+}
+
+.scroll-chapter.chapter-finale .chapter-card {
+  width: min(100%, 560px);
+  text-align: center;
+  border-color: var(--border-gold);
+}
+
+.scroll-chapter.is-active .chapter-card {
+  border-color: rgba(212, 163, 89, 0.45);
+}
+
+.chapter-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.scroll-chapter.chapter-finale .chapter-card-header {
+  justify-content: center;
+}
+
+.chapter-number {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(212, 163, 89, 0.2);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-400);
+}
+
+.chapter-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-400);
+}
+
+.chapter-title {
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 600;
+  line-height: 1.22;
+  color: var(--cream-50);
+  margin-bottom: 5px;
+}
+
+.chapter-subtitle {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--gold-400);
+  margin-bottom: 10px;
+}
+
+.chapter-description {
+  font-size: 0.82rem;
+  line-height: 1.54;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.chapter-specs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.spec-pill {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-glass-pill);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spec-label {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.spec-value {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--cream-100);
+}
+
+.chapter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.scroll-chapter.chapter-finale .chapter-actions {
+  justify-content: center;
+}
+
+.btn-ref-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--cream-100);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-ref-photo:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: var(--gold-400);
+  }
+}
+
+.btn-enter-tour-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold-500), var(--gold-600));
+  color: var(--slate-950);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 12px 30px rgba(212, 163, 89, 0.35);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-enter-tour-primary:hover {
+    background: linear-gradient(135deg, var(--gold-400), var(--gold-500));
+  }
+}
+
+/* Clickable Chapter Side Rail */
+#chapter-rail-nav {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+}
+
+#chapter-rail-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+}
+
+.rail-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.rail-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--gold-400);
+}
+
+.rail-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 220ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+#chapter-rail-list:hover .rail-label {
+  max-width: 130px;
+  opacity: 1;
+}
+
+.rail-btn.active {
+  background: rgba(212, 163, 89, 0.22);
+  color: var(--cream-50);
+  border: 1px solid var(--border-gold);
+}
+
+/* ============================================================================
+   5. PERSISTENT FLOATING MATERIAL & LIGHTING DOCK (Active in Scroll & Tour)
+   ============================================================================ */
+#environment-floating-dock {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 16px;
+  border-radius: 999px;
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dock-group-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.dock-pill-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+}
+
+.dock-pill-btn.active {
+  background: rgba(212, 163, 89, 0.24);
+  border-color: var(--border-gold);
+  color: var(--gold-400);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-pill-btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--cream-50);
+  }
+}
+
+/* Integrated WebXR VR Button inside Floating Dock (overrides VRButton inline defaults) */
+#vr-button-slot {
+  display: inline-flex;
+  align-items: center;
+}
+
+#vr-button-slot > .vr-dock-btn {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 13px !important;
+  border-radius: 999px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  opacity: 1 !important;
+  z-index: auto !important;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 160ms var(--ease-out) !important;
+}
+
+#vr-button-slot.vr-supported > .vr-dock-btn {
+  background: linear-gradient(135deg, rgba(212, 163, 89, 0.34), rgba(182, 129, 54, 0.24)) !important;
+  border: 1px solid var(--gold-400) !important;
+  color: var(--gold-400) !important;
+  cursor: pointer !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #vr-button-slot.vr-supported > .vr-dock-btn:hover {
+    background: var(--gold-500) !important;
+    color: var(--slate-950) !important;
+  }
+}
+
+#vr-button-slot.vr-fallback > .vr-dock-btn {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: var(--text-muted) !important;
+  cursor: default !important;
+}
+
+body.vr-mode-active .top-header,
+body.vr-mode-active #hero-editorial-overlay,
+body.vr-mode-active #scroll-story-container,
+body.vr-mode-active #chapter-rail-nav,
+body.vr-mode-active #interactive-tour-hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ============================================================================
+   6. INTERACTIVE TOUR HUD (1st Person, Dollhouse, Minimap, Doors, Joystick)
+   ============================================================================ */
+#interactive-tour-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 320ms var(--ease-out), visibility 320ms var(--ease-out);
+}
+
+body.tour-mode-active #interactive-tour-hud {
+  opacity: 1;
+  visibility: visible;
+}
+
+#interactive-tour-hud .hud-interactive {
+  pointer-events: auto;
+}
+
+/* Top-Center Submode Bar */
+.tour-top-bar {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+
+.tour-submode-btn {
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+}
+
+.tour-submode-btn.active {
+  background: var(--gold-500);
+  color: var(--slate-950);
+}
+
+/* Dollhouse Roof Level Sub-Selector */
+#dollhouse-level-controls {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.level-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.level-btn.active {
+  background: rgba(212, 163, 89, 0.25);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-400);
+}
+
+/* Left Room Status & Controls Guide */
+.tour-left-panel {
+  position: absolute;
+  top: 82px;
+  left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 280px;
+}
+
+.current-room-badge {
+  padding: 10px 16px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.room-badge-kicker {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold-400);
+}
+
+#hud-current-room-name {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--cream-50);
+}
+
+#walk-controls-hint {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.key-cap {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--cream-50);
+}
+
+/* Interactive Door Action Prompt */
+#door-interaction-prompt {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(16, 22, 30, 0.9);
+  border: 1px solid var(--gold-400);
+  color: var(--gold-400);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+/* Interactive 2D Minimap Panel */
+.minimap-card {
+  position: absolute;
+  bottom: 84px;
+  right: 24px;
+  width: 248px;
+  padding: 10px;
+  border-radius: 16px;
+}
+
+.minimap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold-400);
+}
+
+#minimap-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: crosshair;
+  display: block;
+}
+
+/* Dollhouse 3D Floating Room Labels */
+#dollhouse-labels-container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dollhouse-room-pin {
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.86);
+  border: 1px solid var(--border-gold);
+  color: var(--cream-50);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-400);
+}
+
+.pin-area {
+  font-size: 0.65rem;
+  color: var(--gold-400);
+}
+
+/* Mobile Virtual Touch Joystick (shown on <= 900px in walk mode) */
+#mobile-joystick-zone {
+  position: absolute;
+  bottom: 92px;
+  left: 24px;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: rgba(14, 18, 24, 0.58);
+  border: 1.5px solid rgba(212, 163, 89, 0.45);
+  display: none;
+  place-items: center;
+  touch-action: none;
+}
+
+#mobile-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--gold-400), var(--gold-600));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* ============================================================================
+   7. REFERENCE PHOTO MODAL
+   ============================================================================ */
+#ref-photo-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 9, 14, 0.82);
+  backdrop-filter: blur(12px);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.ref-modal-dialog {
+  max-width: 860px;
+  width: 100%;
+  padding: 18px;
+  border-radius: 20px;
+}
+
+.ref-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+#ref-photo-caption {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--gold-400);
+}
+
+#ref-photo-close {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.78rem;
+}
+
+#ref-photo-img {
+  width: 100%;
+  max-height: 74dvh;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ============================================================================
+   8. RESPONSIVE ADAPTATION (<= 900px Mobile & Tablet)
+   ============================================================================ */
+@media (max-width: 900px) {
+  .top-header {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .brand-identity {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-crest {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 0.84rem;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .brand-tag {
+    display: none;
+  }
+
+  .header-controls {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .scroll-progress-pill {
+    padding: 4px 9px;
+    gap: 6px;
+    font-size: 0.68rem;
+  }
+
+  .scroll-progress-pill > span:first-child {
+    display: none;
+  }
+
+  .progress-track {
+    width: 34px;
+    height: 3px;
+  }
+
+  .btn-header-tour {
+    padding: 6px 10px;
+    gap: 5px;
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  #hero-editorial-overlay {
+    padding: 0 18px 128px;
+  }
+
+  .hero-kicker {
+    font-size: 0.58rem;
+    letter-spacing: 0.09em;
+    padding: 4px 10px;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .scroll-chapter {
+    padding: 72px 14px 128px;
+    align-items: flex-end;
+  }
+
+  .chapter-card {
+    width: 100%;
+    padding: 16px 18px;
+  }
+
+  .chapter-specs {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  #chapter-rail-nav {
+    display: none;
+  }
+
+  #environment-floating-dock {
+    bottom: 10px;
+    width: calc(100vw - 20px);
+    max-width: 520px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 16px;
+  }
+
+  .dock-pill-btn {
+    padding: 5px 10px;
+    font-size: 0.69rem;
+  }
+
+  .dock-divider {
+    display: none;
+  }
+
+  #vr-button-slot.vr-fallback {
+    display: none;
+  }
+
+  #vr-button-slot.vr-supported > .vr-dock-btn {
+    padding: 5px 10px !important;
+    font-size: 0.68rem !important;
+  }
+
+  #mobile-joystick-zone {
+    display: grid;
+    bottom: 104px;
+    left: 14px;
+    width: 88px;
+    height: 88px;
+  }
+
+  #walk-controls-hint {
+    display: none;
+  }
+
+  .tour-top-bar {
+    top: 56px;
+    width: calc(100vw - 20px);
+    padding: 5px 8px;
+    gap: 5px;
+    border-radius: 14px;
+  }
+
+  .tour-submode-btn {
+    padding: 5px 9px;
+    font-size: 0.67rem;
+  }
+
+  #dollhouse-level-controls {
+    top: 186px;
+    width: calc(100vw - 24px);
+    justify-content: center;
+  }
+
+  .minimap-card {
+    width: 148px;
+    bottom: 104px;
+    right: 12px;
+    padding: 7px;
+  }
+
+  .tour-left-panel {
+    top: 128px;
+    left: 12px;
+    max-width: 210px;
+  }
+
+  #door-interaction-prompt {
+    bottom: 204px;
+    left: 14px;
+    top: auto;
+    transform: none;
+    font-size: 0.7rem;
+    padding: 6px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

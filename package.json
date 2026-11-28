@@ -1,0 +1,26 @@
+{
+  "name": "villa-pinar-3d-tour",
+  "version": "1.0.0",
+  "description": "Villa Pinar — Presentación 3D con Scroll (Scrollytelling) y Tour Interactivo Completo (Three.js + GSAP ScrollTrigger + Custom GLSL Shaders)",
+  "main": "js/main.js",
+  "scripts": {
+    "start": "python -m http.server 8123",
+    "test": "node verify-villa.mjs"
+  },
+  "keywords": [
+    "threejs",
+    "gsap",
+    "scrolltrigger",
+    "webgl",
+    "architecture",
+    "3d-tour"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "playwright-core": "^1.65.1",
+    "three": "^0.187.0"
+  }
+}
