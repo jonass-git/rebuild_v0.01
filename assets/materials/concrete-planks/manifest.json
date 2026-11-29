@@ -1,0 +1,39 @@
+{
+  "key": "boardConcrete",
+  "keys": [
+    "boardConcrete"
+  ],
+  "slug": "concrete-planks",
+  "title": "Concrete Planks",
+  "materialUuid": "6cd4dfac-0a7b-44c2-81f6-e70ad71d1171",
+  "packageUuid": "f28ff446-4cf5-42f2-9527-178006ab9cb3",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Concrete_Planks_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.602,
+    0.952
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:02:37.336Z"
+}
