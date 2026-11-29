@@ -79,440 +79,8 @@ export function loadPbrSet(slug, options = {}) {
 }
 
 /**
- * 1. Wide-Plank Wood PBR Maps (Diffuse, Normal, Roughness)
+ * Mediterranean Pine Needles Foliage PBR Maps (preserved procedural alpha/needle texture)
  */
-function generateWoodMaps(baseHex = '#c0905e', repeatX = 4, repeatY = 4, planks = 4) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const roughC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-  const rCtx = roughC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  rCtx.fillStyle = 'rgb(140,140,140)';
-  rCtx.fillRect(0, 0, w, h);
-
-  const plankH = h / planks;
-
-  for (let p = 0; p < planks; p++) {
-    const y0 = p * plankH;
-    const shade = (p % 2 === 0 ? 1 : -1) * 6;
-    dCtx.fillStyle = shade > 0 ? 'rgba(255,245,230,0.06)' : 'rgba(30,15,5,0.06)';
-    dCtx.fillRect(0, y0, w, plankH);
-
-    for (let i = 0; i < 80; i++) {
-      const gy = y0 + (i / 80) * plankH;
-      const alpha = 0.03 + (Math.sin(i * 1.7 + p) * 0.5 + 0.5) * 0.05;
-      dCtx.strokeStyle = i % 3 === 0 ? `rgba(55,30,10,${alpha})` : `rgba(255,235,205,${alpha * 0.55})`;
-      dCtx.lineWidth = 1 + (i % 2);
-      dCtx.beginPath();
-      dCtx.moveTo(0, gy);
-      for (let x = 0; x <= w; x += 32) {
-        const wave = Math.sin(x * 0.025 + i * 0.3 + p * 2.1) * 2.0;
-        dCtx.lineTo(x, gy + wave);
-      }
-      dCtx.stroke();
-
-      rCtx.strokeStyle = i % 2 === 0 ? 'rgba(165,165,165,0.16)' : 'rgba(115,115,115,0.16)';
-      rCtx.beginPath();
-      rCtx.moveTo(0, gy);
-      rCtx.lineTo(w, gy);
-      rCtx.stroke();
-    }
-
-    // Horizontal plank groove
-    dCtx.fillStyle = 'rgba(35,18,6,0.42)';
-    dCtx.fillRect(0, y0, w, 2);
-    nCtx.fillStyle = 'rgb(128,90,245)';
-    nCtx.fillRect(0, y0, w, 2);
-    nCtx.fillStyle = 'rgb(128,165,245)';
-    nCtx.fillRect(0, y0 + 2, w, 2);
-    rCtx.fillStyle = 'rgb(210,210,210)';
-    rCtx.fillRect(0, y0, w, 3);
-
-    // Staggered vertical plank joint
-    const jointX = ((p * 173 + 90) % (w - 80)) + 40;
-    dCtx.fillStyle = 'rgba(35,18,6,0.34)';
-    dCtx.fillRect(jointX, y0, 2, plankH);
-    nCtx.fillStyle = 'rgb(95,128,245)';
-    nCtx.fillRect(jointX, y0, 2, plankH);
-  }
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY),
-    roughnessMap: makeTexture(roughC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * Vertical Cedar Slats Cladding Maps (for facade accent walls)
- */
-function generateVerticalCladdingMaps(baseHex = '#9c6b3f', repeatX = 3, repeatY = 2) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  const slats = 16;
-  const sw = w / slats;
-  for (let s = 0; s < slats; s++) {
-    const x0 = s * sw;
-    dCtx.fillStyle = s % 2 === 0 ? 'rgba(255,235,205,0.06)' : 'rgba(40,20,5,0.08)';
-    dCtx.fillRect(x0, 0, sw, h);
-
-    // Shadowed vertical slat gap
-    dCtx.fillStyle = 'rgba(28,14,4,0.55)';
-    dCtx.fillRect(x0, 0, 3, h);
-    nCtx.fillStyle = 'rgb(88,128,242)';
-    nCtx.fillRect(x0, 0, 2, h);
-    nCtx.fillStyle = 'rgb(168,128,242)';
-    nCtx.fillRect(x0 + 2, 0, 2, h);
-  }
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 2. Board-Formed Concrete PBR Maps (Hormigón visto tableado)
- */
-function generateBoardConcreteMaps(baseHex = '#a4a09a', repeatX = 2.8, repeatY = 1.6) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const roughC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-  const rCtx = roughC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  rCtx.fillStyle = 'rgb(195,195,195)';
-  rCtx.fillRect(0, 0, w, h);
-
-  const boards = 8;
-  const boardH = h / boards;
-
-  for (let b = 0; b < boards; b++) {
-    const y0 = b * boardH;
-    const tone = (b % 3 - 1) * 7;
-    dCtx.fillStyle = tone >= 0 ? `rgba(245,242,235,${0.05 + (b % 2) * 0.03})` : `rgba(60,58,54,0.06)`;
-    dCtx.fillRect(0, y0, w, boardH);
-
-    for (let g = 0; g < 26; g++) {
-      const gy = y0 + (g / 26) * boardH;
-      dCtx.strokeStyle = g % 2 === 0 ? 'rgba(70,68,64,0.07)' : 'rgba(235,232,226,0.06)';
-      dCtx.lineWidth = 1.2;
-      dCtx.beginPath();
-      dCtx.moveTo(0, gy);
-      for (let x = 0; x <= w; x += 32) {
-        dCtx.lineTo(x, gy + Math.sin(x * 0.03 + b * 1.9 + g * 0.4) * 1.8);
-      }
-      dCtx.stroke();
-    }
-
-    dCtx.fillStyle = 'rgba(55,52,48,0.48)';
-    dCtx.fillRect(0, y0, w, 2.5);
-    nCtx.fillStyle = 'rgb(128,84,240)';
-    nCtx.fillRect(0, y0, w, 2);
-    nCtx.fillStyle = 'rgb(128,170,240)';
-    nCtx.fillRect(0, y0 + 2, w, 2);
-  }
-
-  const holes = [
-    [128, boardH * 1.5], [384, boardH * 1.5],
-    [128, boardH * 4.5], [384, boardH * 4.5],
-    [128, boardH * 6.5], [384, boardH * 6.5]
-  ];
-  holes.forEach(([hx, hy]) => {
-    dCtx.fillStyle = 'rgba(48,45,42,0.52)';
-    dCtx.beginPath();
-    dCtx.arc(hx, hy, 5.2, 0, Math.PI * 2);
-    dCtx.fill();
-
-    nCtx.fillStyle = 'rgb(100,100,220)';
-    nCtx.beginPath();
-    nCtx.arc(hx, hy, 5.2, 0, Math.PI * 2);
-    nCtx.fill();
-  });
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY),
-    roughnessMap: makeTexture(roughC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * Polished Concrete Garage Floor Maps (swirling mineral clouds + subtle expansion joints)
- */
-function generatePolishedConcreteMaps(repeatX = 2.5, repeatY = 3.0) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const roughC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const rCtx = roughC.getContext('2d');
-
-  dCtx.fillStyle = '#6d7074';
-  dCtx.fillRect(0, 0, w, h);
-
-  rCtx.fillStyle = 'rgb(165,165,165)';
-  rCtx.fillRect(0, 0, w, h);
-
-  for (let i = 0; i < 36; i++) {
-    const cx = (i * 113 + 37) % w;
-    const cy = (i * 179 + 61) % h;
-    const rad = 70 + (i % 5) * 28;
-    const grd = dCtx.createRadialGradient(cx, cy, 5, cx, cy, rad);
-    const bright = i % 2 === 0;
-    grd.addColorStop(0, bright ? 'rgba(180,184,190,0.12)' : 'rgba(42,45,49,0.14)');
-    grd.addColorStop(1, 'rgba(109,112,116,0)');
-    dCtx.fillStyle = grd;
-    dCtx.fillRect(0, 0, w, h);
-
-    const rGrd = rCtx.createRadialGradient(cx, cy, 5, cx, cy, rad);
-    rGrd.addColorStop(0, bright ? 'rgba(130,130,130,0.35)' : 'rgba(205,205,205,0.35)');
-    rGrd.addColorStop(1, 'rgba(165,165,165,0)');
-    rCtx.fillStyle = rGrd;
-    rCtx.fillRect(0, 0, w, h);
-  }
-
-  // Subtle concrete saw-cut joints
-  dCtx.strokeStyle = 'rgba(42,44,46,0.42)';
-  dCtx.lineWidth = 2;
-  dCtx.strokeRect(1, 1, w - 2, h - 2);
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    roughnessMap: makeTexture(roughC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 3. Veined Marble / Quartzite Maps (Taj Mahal / Calacatta / Emperador)
- */
-function generateMarbleMaps(baseHex = '#f3ede2', veinHex = '#8c7e6d', repeatX = 1.6, repeatY = 1.6) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const roughC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const rCtx = roughC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-
-  rCtx.fillStyle = 'rgb(56,56,56)';
-  rCtx.fillRect(0, 0, w, h);
-
-  for (let i = 0; i < 16; i++) {
-    const grd = dCtx.createRadialGradient(
-      (i * 97) % w, (i * 151) % h, 10,
-      (i * 97) % w, (i * 151) % h, 160
-    );
-    grd.addColorStop(0, 'rgba(180,166,145,0.11)');
-    grd.addColorStop(1, 'rgba(180,166,145,0)');
-    dCtx.fillStyle = grd;
-    dCtx.fillRect(0, 0, w, h);
-  }
-
-  for (let v = 0; v < 16; v++) {
-    dCtx.strokeStyle = veinHex;
-    dCtx.globalAlpha = v % 3 === 0 ? 0.42 : 0.2;
-    dCtx.lineWidth = v % 4 === 0 ? 2.8 : 1.2;
-    dCtx.beginPath();
-    let x = (v * 63) % w;
-    let y = 0;
-    dCtx.moveTo(x, y);
-    for (let step = 0; step < 32; step++) {
-      x += 12 + Math.sin(step * 0.7 + v * 1.4) * 14;
-      y += h / 32;
-      dCtx.lineTo(x, y);
-    }
-    dCtx.stroke();
-  }
-  dCtx.globalAlpha = 1.0;
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    roughnessMap: makeTexture(roughC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 4. Travertine / Limestone Large-Format Tile PBR Maps
- */
-function generateTravertineMaps(baseHex = '#dfd4c2', repeatX = 5, repeatY = 5) {
-  const w = 512, h = 512;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  const cols = 2, rows = 2;
-  const cw = w / cols, ch = h / rows;
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x0 = c * cw, y0 = r * ch;
-      dCtx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255,250,242,0.07)' : 'rgba(90,78,62,0.05)';
-      dCtx.fillRect(x0, y0, cw, ch);
-
-      for (let s = 0; s < 38; s++) {
-        const sy = y0 + (s / 38) * ch;
-        dCtx.strokeStyle = s % 2 === 0 ? 'rgba(135,120,98,0.08)' : 'rgba(255,250,240,0.08)';
-        dCtx.lineWidth = 1.4;
-        dCtx.beginPath();
-        dCtx.moveTo(x0, sy);
-        dCtx.lineTo(x0 + cw, sy + Math.sin(s + c) * 3);
-        dCtx.stroke();
-      }
-
-      dCtx.strokeStyle = 'rgba(95,84,70,0.36)';
-      dCtx.lineWidth = 2;
-      dCtx.strokeRect(x0 + 1, y0 + 1, cw - 2, ch - 2);
-
-      nCtx.strokeStyle = 'rgb(112,112,240)';
-      nCtx.lineWidth = 2;
-      nCtx.strokeRect(x0 + 1, y0 + 1, cw - 2, ch - 2);
-    }
-  }
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 5. Woven Bouclé / Jute Rug Normal & Diffuse Maps
- */
-function generateTextileMaps(baseHex = '#cfc3b0', repeatX = 8, repeatY = 8) {
-  const w = 256, h = 256;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-
-  dCtx.fillStyle = baseHex;
-  dCtx.fillRect(0, 0, w, h);
-
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  const step = 8;
-  for (let y = 0; y < h; y += step) {
-    for (let x = 0; x < w; x += step) {
-      const odd = ((x + y) / step) % 2 === 0;
-      dCtx.fillStyle = odd ? 'rgba(255,250,242,0.08)' : 'rgba(65,52,38,0.07)';
-      dCtx.fillRect(x, y, step - 1, step - 1);
-
-      nCtx.fillStyle = odd ? 'rgb(138,138,250)' : 'rgb(118,118,250)';
-      nCtx.fillRect(x, y, step - 1, step - 1);
-    }
-  }
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 6. Pool Mosaic / Ceramic Tile PBR Maps (Gresite turquesa cristalino)
- */
-function generatePoolTileMaps(repeatX = 12, repeatY = 6) {
-  const w = 256, h = 256;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-
-  dCtx.fillStyle = '#1f8ea8';
-  dCtx.fillRect(0, 0, w, h);
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  const cells = 8;
-  const cs = w / cells;
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      const hShift = ((r * 13 + c * 29) % 5) - 2;
-      dCtx.fillStyle = `rgb(${28 + hShift * 4}, ${146 + hShift * 6}, ${176 + hShift * 5})`;
-      dCtx.fillRect(c * cs + 1, r * cs + 1, cs - 2, cs - 2);
-      nCtx.strokeStyle = 'rgb(108,108,240)';
-      nCtx.lineWidth = 2;
-      nCtx.strokeRect(c * cs + 1, r * cs + 1, cs - 2, cs - 2);
-    }
-  }
-
-  return {
-    map: makeTexture(diffC, true, repeatX, repeatY),
-    normalMap: makeTexture(normC, false, repeatX, repeatY)
-  };
-}
-
-/**
- * 7. Mediterranean Pine Bark & Pine Needles Foliage PBR Maps
- */
-function generatePineBarkMaps() {
-  const w = 256, h = 512;
-  const diffC = createCanvas(w, h);
-  const normC = createCanvas(w, h);
-  const dCtx = diffC.getContext('2d');
-  const nCtx = normC.getContext('2d');
-
-  dCtx.fillStyle = '#5a3d2b';
-  dCtx.fillRect(0, 0, w, h);
-  nCtx.fillStyle = 'rgb(128,128,255)';
-  nCtx.fillRect(0, 0, w, h);
-
-  for (let i = 0; i < 64; i++) {
-    const x = (i * 43) % w;
-    const y = (i * 89) % h;
-    const bw = 10 + (i % 4) * 5;
-    const bh = 38 + (i % 5) * 18;
-    dCtx.fillStyle = i % 3 === 0 ? '#74513a' : i % 2 === 0 ? '#493022' : '#654634';
-    dCtx.fillRect(x, y, bw, bh);
-    dCtx.strokeStyle = '#2d1c13';
-    dCtx.lineWidth = 2;
-    dCtx.strokeRect(x, y, bw, bh);
-
-    nCtx.fillStyle = i % 2 === 0 ? 'rgb(148,128,245)' : 'rgb(108,128,245)';
-    nCtx.fillRect(x, y, bw, bh);
-  }
-
-  return {
-    map: makeTexture(diffC, true, 2, 4),
-    normalMap: makeTexture(normC, false, 2, 4)
-  };
-}
-
 function generatePineFoliageMaps() {
   const w = 256, h = 256;
   const diffC = createCanvas(w, h);
@@ -552,26 +120,8 @@ function generatePineFoliageMaps() {
   };
 }
 
-function generateOrganicGroundMap(baseHex, accentA, accentB, repeatX = 16, repeatY = 16) {
-  const w = 256, h = 256;
-  const c = createCanvas(w, h);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, w, h);
-
-  for (let i = 0; i < 500; i++) {
-    const x = (i * 67) % w;
-    const y = (i * 113) % h;
-    ctx.fillStyle = i % 2 === 0 ? accentA : accentB;
-    ctx.globalAlpha = 0.28;
-    ctx.fillRect(x, y, 3 + (i % 4), 2 + (i % 3));
-  }
-  ctx.globalAlpha = 1.0;
-  return makeTexture(c, true, repeatX, repeatY);
-}
-
 /**
- * 8. Framed Minimalist Abstract Artwork (Living Room Concrete Wall)
+ * Framed Minimalist Abstract Artwork (Living Room Concrete Wall)
  */
 function generateAbstractArtTexture() {
   const w = 512, h = 640;
@@ -607,209 +157,426 @@ function generateAbstractArtTexture() {
   return tex;
 }
 
-// Pre-generated texture map sets per material palette so switching palettes updates real textures instantaneously
+/**
+ * Photometrically calibrated linear-space tints (color * GPUOpen sRGB albedoMap)
+ * Preserves authentic luminance across Moderno, Escandinavo, and Warm Luxury without crushed blacks.
+ */
+const PBR_PALETTE_TINTS = {
+  moderno: {
+    boardConcrete: '#e6e1d8',
+    woodFloor: '#ffe0b8',
+    woodBeam: '#efc496',
+    woodWalnut: '#9a653f',
+    veinedMarble: '#fffaf2',
+    travertine: '#fff5e6',
+    boucleSofa: '#fffaf2',
+    juteRug: '#f7e8d2',
+    wallPlaster: '#fffbf2',
+    limewashWall: '#f8f2e8',
+    accentFabric: '#efe0cb',
+    cognacLeather: '#ffd2aa',
+    cabinetMatteDark: '#1c1d20',
+    matteBlackMetal: '#17181b'
+  },
+  escandinavo: {
+    boardConcrete: '#ffffff',
+    woodFloor: '#ffffff',
+    woodBeam: '#f7efe2',
+    woodWalnut: '#e0c6a4',
+    veinedMarble: '#f2f6fa',
+    travertine: '#f5f6f8',
+    boucleSofa: '#ffffff',
+    juteRug: '#ffffff',
+    wallPlaster: '#f2f6ff',
+    limewashWall: '#ffffff',
+    accentFabric: '#f8f5ef',
+    cognacLeather: '#ffe8d4',
+    cabinetMatteDark: '#363b40',
+    matteBlackMetal: '#2a2e33'
+  },
+  warmLuxury: {
+    boardConcrete: '#bdb5aa',
+    woodFloor: '#b4825a',
+    woodBeam: '#9c6d48',
+    woodWalnut: '#683d22',
+    veinedMarble: '#f5e6d3',
+    travertine: '#e4cfb2',
+    boucleSofa: '#f2e7d8',
+    juteRug: '#dec3a2',
+    wallPlaster: '#f2e5d2',
+    limewashWall: '#e8dac6',
+    accentFabric: '#d4b18e',
+    cognacLeather: '#cc9470',
+    cabinetMatteDark: '#141210',
+    matteBlackMetal: '#2b221a'
+  }
+};
+
+// Pre-warmed marble texture sets so switching to/from Warm Luxury has zero HTTP requests or frame stalls
 const paletteMapCache = {};
 
-function ensurePaletteMaps(paletteId) {
-  if (paletteMapCache[paletteId]) return paletteMapCache[paletteId];
-  const p = MATERIAL_PALETTES[paletteId] || MATERIAL_PALETTES.moderno;
-  const bundle = {
-    woodFloor: generateWoodMaps(p.woodBase, 5, 5, 4),
-    woodBeam: generateWoodMaps(p.beamColor, 2, 1, 2),
-    woodWalnut: generateWoodMaps(p.woodDark, 3, 3, 4),
-    veinedMarble: generateMarbleMaps(p.marbleBase, p.marbleVein, 1.6, 1.6),
-    travertine: generateTravertineMaps(p.travertineBase, 5, 5),
-    boucleSofa: generateTextileMaps(p.sofaColor, 10, 10),
-    juteRug: generateTextileMaps(p.rugColor, 8, 8)
-  };
-  paletteMapCache[paletteId] = bundle;
-  return bundle;
+function ensureMarbleCaches() {
+  if (!paletteMapCache.lightMarble) {
+    paletteMapCache.lightMarble = loadPbrSet('cream-onyx', {
+      repeat: [1.6, 1.6],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.darkMarble) {
+    paletteMapCache.darkMarble = loadPbrSet('lucia-black-marble', {
+      repeat: [1.6, 1.6],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  return paletteMapCache;
 }
 
 /**
- * Create the complete shared PBR material registry for Villa Pinar
+ * Create the complete shared PBR material registry for Villa Pinar (36 named materials)
  */
 export function createMaterialLibrary() {
-  const p = MATERIAL_PALETTES.moderno;
-  const initMaps = ensurePaletteMaps('moderno');
-  // Pre-warm Escandinavo & Warm Luxury textures once during boot to guarantee 0 frame stall on switch
-  ensurePaletteMaps('escandinavo');
-  ensurePaletteMaps('warmLuxury');
+  const tints = PBR_PALETTE_TINTS.moderno;
+  const marbleCaches = ensureMarbleCaches();
 
-  const concreteMaps = loadPbrSet('concrete-planks', { repeat: [2.8, 1.6], anisotropy: 4 });
-  const polishedConcreteMaps = generatePolishedConcreteMaps(2.5, 3.0);
-  const claddingMaps = generateVerticalCladdingMaps('#9b6a3e', 3, 2);
-  const poolTileMaps = generatePoolTileMaps(14, 7);
-  const barkMaps = generatePineBarkMaps();
+  const woodFloorMaps = loadPbrSet('pale-oak-solid-wood', {
+    repeat: [5, 5],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const woodBeamMaps = loadPbrSet('pale-oak-solid-wood', {
+    repeat: [2, 1],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const woodWalnutMaps = loadPbrSet('european-beech-hardwood', {
+    repeat: [3, 3],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const woodCladdingMaps = loadPbrSet('european-beech-hardwood', {
+    repeat: [3, 2],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const concretePlanksMaps = loadPbrSet('concrete-planks', {
+    repeat: [2.8, 1.6],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const polishedConcreteMaps = loadPbrSet('concrete-plain', {
+    repeat: [2.5, 3.0],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const wallPlasterMaps = loadPbrSet('th-gray-plaster', {
+    repeat: [2.5, 2.5],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const limewashWallMaps = loadPbrSet('th-clean-plaster', {
+    repeat: [2.0, 2.0],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const ceilingPlasterMaps = loadPbrSet('th-gray-plaster', {
+    repeat: [3, 3],
+    anisotropy: 4,
+    maps: ['normal', 'roughness']
+  });
+  const garageCeilingMaps = loadPbrSet('concrete-plain', {
+    repeat: [3, 3],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const travertineMaps = loadPbrSet('th-beige-marble-tiles', {
+    repeat: [2.5, 2.5],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const boucleSofaMaps = loadPbrSet('porcelain-ramie-fabric', {
+    repeat: [10, 10],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const accentFabricMaps = loadPbrSet('linen-hikari-fabric', {
+    repeat: [8, 8],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const juteRugMaps = loadPbrSet('linen-hikari-fabric', {
+    repeat: [8, 8],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const cognacLeatherMaps = loadPbrSet('th-brown-leather', {
+    repeat: [3, 3],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const sheerCurtainMaps = loadPbrSet('linen-hikari-fabric', {
+    repeat: [4, 4],
+    anisotropy: 4,
+    maps: ['normal', 'roughness']
+  });
+  const matteBlackMetalMaps = loadPbrSet('aluminum-matte', {
+    repeat: [2, 2],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const cabinetPlasticMaps = loadPbrSet('black-plastic', {
+    repeat: [4, 4],
+    anisotropy: 4,
+    maps: ['normal']
+  });
+  const roofFasciaMaps = loadPbrSet('aluminum-matte', {
+    repeat: [4, 2],
+    anisotropy: 4,
+    maps: ['albedo', 'normal']
+  });
+  const poolTileMaps = loadPbrSet('concrete-tiles', {
+    repeat: [7, 3.5],
+    anisotropy: 4,
+    maps: ['albedo', 'normal']
+  });
+  const carStealthMaps = loadPbrSet('car-paint', {
+    repeat: [2, 2],
+    anisotropy: 4,
+    maps: ['normal', 'roughness']
+  });
+  const carSilverMaps = loadPbrSet('car-paint', {
+    repeat: [2, 2],
+    anisotropy: 4,
+    maps: ['normal', 'roughness']
+  });
+  const barkMaps = loadPbrSet('bark-pine', {
+    repeat: [2, 4],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const lawnMaps = loadPbrSet('moss-ground', {
+    repeat: [14, 14],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+  const soilMaps = loadPbrSet('ground-leaves-cover', {
+    repeat: [28, 28],
+    anisotropy: 4,
+    maps: ['albedo', 'normal', 'roughness']
+  });
+
   const foliageMaps = generatePineFoliageMaps();
-  const lawnMap = generateOrganicGroundMap('#415f31', '#53733e', '#324d25', 14, 14);
-  const soilMap = generateOrganicGroundMap('#5c4835', '#735b43', '#423324', 28, 28);
   const artMap = generateAbstractArtTexture();
 
   const materials = {
     woodFloor: new THREE.MeshStandardMaterial({
       name: 'woodFloor',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.woodFloor.map,
-      normalMap: initMaps.woodFloor.normalMap,
+      color: new THREE.Color(tints.woodFloor),
+      map: woodFloorMaps.map,
+      normalMap: woodFloorMaps.normalMap,
       normalScale: new THREE.Vector2(0.35, 0.35),
-      roughnessMap: initMaps.woodFloor.roughnessMap,
-      roughness: 0.44,
-      metalness: 0.02
+      roughnessMap: woodFloorMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     woodBeam: new THREE.MeshStandardMaterial({
       name: 'woodBeam',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.woodBeam.map,
-      normalMap: initMaps.woodBeam.normalMap,
+      color: new THREE.Color(tints.woodBeam),
+      map: woodBeamMaps.map,
+      normalMap: woodBeamMaps.normalMap,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      roughness: 0.52,
-      metalness: 0.02
+      roughnessMap: woodBeamMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     woodWalnut: new THREE.MeshStandardMaterial({
       name: 'woodWalnut',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.woodWalnut.map,
-      normalMap: initMaps.woodWalnut.normalMap,
+      color: new THREE.Color(tints.woodWalnut),
+      map: woodWalnutMaps.map,
+      normalMap: woodWalnutMaps.normalMap,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      roughness: 0.42,
-      metalness: 0.03
+      roughnessMap: woodWalnutMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     woodCladding: new THREE.MeshStandardMaterial({
       name: 'woodCladding',
-      color: new THREE.Color('#ffffff'),
-      map: claddingMaps.map,
-      normalMap: claddingMaps.normalMap,
+      color: new THREE.Color('#d99a62'),
+      map: woodCladdingMaps.map,
+      normalMap: woodCladdingMaps.normalMap,
       normalScale: new THREE.Vector2(0.65, 0.65),
-      roughness: 0.58,
-      metalness: 0.02
+      roughnessMap: woodCladdingMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     boardConcrete: new THREE.MeshStandardMaterial({
       name: 'boardConcrete',
-      color: new THREE.Color('#ffffff'),
-      map: concreteMaps.map,
-      normalMap: concreteMaps.normalMap,
+      color: new THREE.Color(tints.boardConcrete),
+      map: concretePlanksMaps.map,
+      normalMap: concretePlanksMaps.normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: concreteMaps.roughnessMap,
+      roughnessMap: concretePlanksMaps.roughnessMap,
       roughness: 1.0,
       metalness: 0.0
     }),
     polishedConcrete: new THREE.MeshPhysicalMaterial({
       name: 'polishedConcrete',
-      color: new THREE.Color('#ffffff'),
+      color: new THREE.Color('#9fa3a8'),
       map: polishedConcreteMaps.map,
+      normalMap: polishedConcreteMaps.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: polishedConcreteMaps.roughnessMap,
-      roughness: 0.68,
+      roughness: 0.65,
       metalness: 0.03,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.45,
-      envMapIntensity: 0.35
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 0.55
     }),
     wallPlaster: new THREE.MeshStandardMaterial({
       name: 'wallPlaster',
-      color: new THREE.Color(p.wallColor),
-      roughness: 0.84,
-      metalness: 0.01
+      color: new THREE.Color(tints.wallPlaster),
+      map: wallPlasterMaps.map,
+      normalMap: wallPlasterMaps.normalMap,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      roughnessMap: wallPlasterMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     limewashWall: new THREE.MeshStandardMaterial({
       name: 'limewashWall',
-      color: new THREE.Color(p.limewashColor),
-      normalMap: initMaps.boucleSofa.normalMap,
-      normalScale: new THREE.Vector2(0.12, 0.12),
-      roughness: 0.76,
-      metalness: 0.01
+      color: new THREE.Color(tints.limewashWall),
+      map: limewashWallMaps.map,
+      normalMap: limewashWallMaps.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: limewashWallMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0
     }),
     ceilingWhite: new THREE.MeshStandardMaterial({
       name: 'ceilingWhite',
       color: new THREE.Color('#f5f1ea'),
-      roughness: 0.86,
+      normalMap: ceilingPlasterMaps.normalMap,
+      normalScale: new THREE.Vector2(0.1, 0.1),
+      roughnessMap: ceilingPlasterMaps.roughnessMap,
+      roughness: 1.0,
       metalness: 0.0
     }),
     garageCeiling: new THREE.MeshStandardMaterial({
       name: 'garageCeiling',
-      color: new THREE.Color('#2c2e32'),
-      roughness: 0.64,
-      metalness: 0.08
+      color: new THREE.Color('#3e4146'),
+      map: garageCeilingMaps.map,
+      normalMap: garageCeilingMaps.normalMap,
+      normalScale: new THREE.Vector2(0.2, 0.2),
+      roughnessMap: garageCeilingMaps.roughnessMap,
+      roughness: 0.95,
+      metalness: 0.05,
+      envMapIntensity: 0.35
     }),
     veinedMarble: new THREE.MeshPhysicalMaterial({
       name: 'veinedMarble',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.veinedMarble.map,
-      roughnessMap: initMaps.veinedMarble.roughnessMap,
-      roughness: 0.2,
+      color: new THREE.Color(tints.veinedMarble),
+      map: marbleCaches.lightMarble.map,
+      normalMap: marbleCaches.lightMarble.normalMap,
+      normalScale: new THREE.Vector2(0.25, 0.25),
+      roughnessMap: marbleCaches.lightMarble.roughnessMap,
+      roughness: 1.0,
       metalness: 0.02,
       clearcoat: 0.38,
       clearcoatRoughness: 0.16
     }),
     travertine: new THREE.MeshStandardMaterial({
       name: 'travertine',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.travertine.map,
-      normalMap: initMaps.travertine.normalMap,
+      color: new THREE.Color(tints.travertine),
+      map: travertineMaps.map,
+      normalMap: travertineMaps.normalMap,
       normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.62,
-      metalness: 0.02
+      roughnessMap: travertineMaps.roughnessMap,
+      roughness: 0.85,
+      metalness: 0.0
     }),
     boucleSofa: new THREE.MeshStandardMaterial({
       name: 'boucleSofa',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.boucleSofa.map,
-      normalMap: initMaps.boucleSofa.normalMap,
+      color: new THREE.Color(tints.boucleSofa),
+      map: boucleSofaMaps.map,
+      normalMap: boucleSofaMaps.normalMap,
       normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.88,
+      roughnessMap: boucleSofaMaps.roughnessMap,
+      roughness: 1.0,
       metalness: 0.0
     }),
     accentFabric: new THREE.MeshStandardMaterial({
       name: 'accentFabric',
-      color: new THREE.Color(p.accentFabric),
-      normalMap: initMaps.boucleSofa.normalMap,
+      color: new THREE.Color(tints.accentFabric),
+      map: accentFabricMaps.map,
+      normalMap: accentFabricMaps.normalMap,
       normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.85,
+      roughnessMap: accentFabricMaps.roughnessMap,
+      roughness: 1.0,
       metalness: 0.0
     }),
     juteRug: new THREE.MeshStandardMaterial({
       name: 'juteRug',
-      color: new THREE.Color('#ffffff'),
-      map: initMaps.juteRug.map,
-      normalMap: initMaps.juteRug.normalMap,
-      normalScale: new THREE.Vector2(0.6, 0.6),
-      roughness: 0.92,
+      color: new THREE.Color(tints.juteRug),
+      map: juteRugMaps.map,
+      normalMap: juteRugMaps.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: juteRugMaps.roughnessMap,
+      roughness: 1.0,
       metalness: 0.0
     }),
     cognacLeather: new THREE.MeshPhysicalMaterial({
       name: 'cognacLeather',
-      color: new THREE.Color(p.leatherColor),
-      roughness: 0.38,
-      metalness: 0.03,
+      color: new THREE.Color(tints.cognacLeather),
+      map: cognacLeatherMaps.map,
+      normalMap: cognacLeatherMaps.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: cognacLeatherMaps.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.0,
       clearcoat: 0.16,
       clearcoatRoughness: 0.38
     }),
     sheerCurtain: new THREE.MeshPhysicalMaterial({
       name: 'sheerCurtain',
       color: new THREE.Color('#f1ece2'),
+      normalMap: sheerCurtainMaps.normalMap,
+      normalScale: new THREE.Vector2(0.25, 0.25),
+      roughnessMap: sheerCurtainMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
       transparent: true,
       opacity: 0.62,
-      roughness: 0.88,
       side: THREE.DoubleSide,
       depthWrite: false
     }),
     matteBlackMetal: new THREE.MeshStandardMaterial({
       name: 'matteBlackMetal',
-      color: new THREE.Color(p.metalFrame),
-      roughness: 0.34,
-      metalness: 0.78
+      color: new THREE.Color(tints.matteBlackMetal),
+      map: matteBlackMetalMaps.map,
+      normalMap: matteBlackMetalMaps.normalMap,
+      normalScale: new THREE.Vector2(0.2, 0.2),
+      roughnessMap: matteBlackMetalMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.78,
+      envMapIntensity: 0.9
     }),
     cabinetMatteDark: new THREE.MeshStandardMaterial({
       name: 'cabinetMatteDark',
-      color: new THREE.Color(p.cabinetDark),
+      color: new THREE.Color(tints.cabinetMatteDark),
+      normalMap: cabinetPlasticMaps.normalMap,
+      normalScale: new THREE.Vector2(0.18, 0.18),
       roughness: 0.42,
       metalness: 0.16
     }),
     roofFascia: new THREE.MeshStandardMaterial({
       name: 'roofFascia',
       color: new THREE.Color('#222428'),
+      map: roofFasciaMaps.map,
+      normalMap: roofFasciaMaps.normalMap,
+      normalScale: new THREE.Vector2(0.2, 0.2),
       roughness: 0.86,
-      metalness: 0.12,
+      metalness: 0.18,
       envMapIntensity: 0.35
     }),
     architecturalGlass: new THREE.MeshPhysicalMaterial({
@@ -853,10 +620,10 @@ export function createMaterialLibrary() {
     }),
     poolTile: new THREE.MeshStandardMaterial({
       name: 'poolTile',
-      color: new THREE.Color('#ffffff'),
+      color: new THREE.Color('#28b4d4'),
       map: poolTileMaps.map,
       normalMap: poolTileMaps.normalMap,
-      normalScale: new THREE.Vector2(0.25, 0.25),
+      normalScale: new THREE.Vector2(0.3, 0.3),
       roughness: 0.28,
       metalness: 0.04
     }),
@@ -869,7 +636,10 @@ export function createMaterialLibrary() {
     carStealthBlack: new THREE.MeshPhysicalMaterial({
       name: 'carStealthBlack',
       color: new THREE.Color('#1c1f24'),
-      roughness: 0.36,
+      normalMap: carStealthMaps.normalMap,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      roughnessMap: carStealthMaps.roughnessMap,
+      roughness: 0.95,
       metalness: 0.65,
       clearcoat: 0.25,
       clearcoatRoughness: 0.32
@@ -877,7 +647,10 @@ export function createMaterialLibrary() {
     carMetallicSilver: new THREE.MeshPhysicalMaterial({
       name: 'carMetallicSilver',
       color: new THREE.Color('#8e98a3'),
-      roughness: 0.38,
+      normalMap: carSilverMaps.normalMap,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      roughnessMap: carSilverMaps.roughnessMap,
+      roughness: 1.0,
       metalness: 0.72,
       clearcoat: 0.18,
       clearcoatRoughness: 0.32,
@@ -892,12 +665,14 @@ export function createMaterialLibrary() {
     }),
     pineBark: new THREE.MeshStandardMaterial({
       name: 'pineBark',
-      color: new THREE.Color('#ffffff'),
+      color: new THREE.Color('#e8d8cc'),
       map: barkMaps.map,
       normalMap: barkMaps.normalMap,
       normalScale: new THREE.Vector2(0.7, 0.7),
-      roughness: 0.92,
-      metalness: 0.0
+      roughnessMap: barkMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.35
     }),
     pineNeedles: new THREE.MeshStandardMaterial({
       name: 'pineNeedles',
@@ -924,17 +699,25 @@ export function createMaterialLibrary() {
     }),
     lawnGrass: new THREE.MeshStandardMaterial({
       name: 'lawnGrass',
-      color: new THREE.Color('#ffffff'),
-      map: lawnMap,
-      roughness: 0.9,
-      metalness: 0.0
+      color: new THREE.Color('#88b45c'),
+      map: lawnMaps.map,
+      normalMap: lawnMaps.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: lawnMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.25
     }),
     pineSoil: new THREE.MeshStandardMaterial({
       name: 'pineSoil',
-      color: new THREE.Color('#ffffff'),
-      map: soilMap,
-      roughness: 0.96,
-      metalness: 0.0
+      color: new THREE.Color('#9e846c'),
+      map: soilMaps.map,
+      normalMap: soilMaps.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughnessMap: soilMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0.25
     })
   };
 
@@ -942,41 +725,42 @@ export function createMaterialLibrary() {
 }
 
 /**
- * Smoothly transition materials + swap PBR maps between the 3 Interior Style Palettes
+ * Smoothly transition materials + swap pre-cached marble maps between the 3 Interior Style Palettes
  */
 export function applyMaterialPalette(materials, paletteId = 'moderno', animate = true) {
+  if (!materials) return;
   const p = MATERIAL_PALETTES[paletteId] || MATERIAL_PALETTES.moderno;
-  const maps = ensurePaletteMaps(p.id);
+  const tints = PBR_PALETTE_TINTS[p.id] || PBR_PALETTE_TINTS.moderno;
+  const marbleCaches = ensureMarbleCaches();
   const dur = animate ? 0.55 : 0;
 
-  // Swap actual procedural PBR textures immediately for crisp, authentic style differentiation
   const swapMapSet = (mat, set) => {
     if (!mat || !set) return;
+    let changed = false;
     if (set.map && mat.map !== set.map) {
       mat.map = set.map;
-      mat.needsUpdate = true;
+      changed = true;
     }
     if (set.normalMap && mat.normalMap !== set.normalMap) {
       mat.normalMap = set.normalMap;
-      mat.needsUpdate = true;
+      changed = true;
     }
     if (set.roughnessMap && mat.roughnessMap !== set.roughnessMap) {
       mat.roughnessMap = set.roughnessMap;
-      mat.needsUpdate = true;
+      changed = true;
     }
+    if (changed) mat.needsUpdate = true;
   };
 
-  swapMapSet(materials.woodFloor, maps.woodFloor);
-  swapMapSet(materials.woodBeam, maps.woodBeam);
-  swapMapSet(materials.woodWalnut, maps.woodWalnut);
-  swapMapSet(materials.veinedMarble, maps.veinedMarble);
-  swapMapSet(materials.travertine, maps.travertine);
-  swapMapSet(materials.boucleSofa, maps.boucleSofa);
-  swapMapSet(materials.juteRug, maps.juteRug);
+  swapMapSet(
+    materials.veinedMarble,
+    p.id === 'warmLuxury' ? marbleCaches.darkMarble : marbleCaches.lightMarble
+  );
 
   const tweenColor = (mat, hex) => {
-    if (!mat || !mat.color) return;
+    if (!mat || !mat.color || !hex) return;
     const target = new THREE.Color(hex);
+    gsap.killTweensOf(mat.color);
     if (dur === 0) {
       mat.color.copy(target);
     } else {
@@ -985,17 +769,68 @@ export function applyMaterialPalette(materials, paletteId = 'moderno', animate =
         g: target.g,
         b: target.b,
         duration: dur,
-        ease: 'power2.out'
+        ease: 'power2.out',
+        overwrite: 'auto'
       });
     }
   };
 
-  tweenColor(materials.wallPlaster, p.wallColor);
-  tweenColor(materials.limewashWall, p.limewashColor);
-  tweenColor(materials.accentFabric, p.accentFabric);
-  tweenColor(materials.cognacLeather, p.leatherColor);
-  tweenColor(materials.cabinetMatteDark, p.cabinetDark);
-  tweenColor(materials.matteBlackMetal, p.metalFrame);
+  for (const [key, hex] of Object.entries(tints)) {
+    tweenColor(materials[key], hex);
+  }
+}
+
+const TEXTURE_SLOTS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'aoMap',
+  'emissiveMap',
+  'alphaMap',
+  'envMap',
+  'lightMap',
+  'bumpMap',
+  'displacementMap',
+  'clearcoatMap',
+  'clearcoatNormalMap',
+  'clearcoatRoughnessMap'
+];
+
+/**
+ * Dispose all materials and deduplicated textures (including shared foliage & pre-cached marble maps)
+ */
+export function disposeMaterialLibrary(materials) {
+  const textures = new Set();
+  const collectSet = (obj) => {
+    if (!obj) return;
+    for (const slot of TEXTURE_SLOTS) {
+      if (obj[slot]?.isTexture) {
+        textures.add(obj[slot]);
+      }
+    }
+  };
+
+  for (const mat of Object.values(materials || {})) {
+    if (!mat) continue;
+    gsap.killTweensOf(mat);
+    if (mat.color) gsap.killTweensOf(mat.color);
+    collectSet(mat);
+  }
+  for (const cached of Object.values(paletteMapCache)) {
+    collectSet(cached);
+  }
+  for (const tex of textures) {
+    tex.dispose();
+  }
+  for (const key of Object.keys(paletteMapCache)) {
+    delete paletteMapCache[key];
+  }
+  for (const mat of Object.values(materials || {})) {
+    if (mat?.isMaterial) {
+      mat.dispose();
+    }
+  }
 }
 
 /**
