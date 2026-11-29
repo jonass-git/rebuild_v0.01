@@ -25,6 +25,59 @@ function makeTexture(canvas, isColor = true, repeatX = 1, repeatY = 1) {
   return tex;
 }
 
+const pbrTextureLoader = new THREE.TextureLoader();
+
+/**
+ * Load optimized PBR texture maps from assets/materials/<slug>/
+ */
+export function loadPbrSet(slug, options = {}) {
+  const {
+    ext = 'webp',
+    repeat = [1, 1],
+    anisotropy = 4,
+    maps = ['albedo', 'normal', 'roughness'],
+    flipY = true,
+    aoChannel = 1,
+    onError = null
+  } = options;
+
+  const [rx, ry] = Array.isArray(repeat) ? repeat : [repeat, repeat];
+  const cappedAnisotropy = Math.min(Number.isFinite(anisotropy) ? anisotropy : 4, 4);
+
+  const loadMap = (name, isColor) => {
+    const url = new URL(`../assets/materials/${slug}/${name}.${ext}`, import.meta.url).href;
+    const tex = pbrTextureLoader.load(
+      url,
+      (loaded) => {
+        loaded.needsUpdate = true;
+      },
+      undefined,
+      (err) => {
+        console.error(`[PBR] Failed to load texture: ${url}`, err);
+        if (typeof onError === 'function') onError(url, err);
+      }
+    );
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.anisotropy = cappedAnisotropy;
+    tex.flipY = flipY;
+    return tex;
+  };
+
+  const set = {};
+  if (maps.includes('albedo')) set.map = loadMap('albedo', true);
+  if (maps.includes('normal')) set.normalMap = loadMap('normal', false);
+  if (maps.includes('roughness')) set.roughnessMap = loadMap('roughness', false);
+  if (maps.includes('metalness')) set.metalnessMap = loadMap('metalness', false);
+  if (maps.includes('ao')) {
+    set.aoMap = loadMap('ao', false);
+    set.aoMap.channel = aoChannel;
+  }
+  return set;
+}
+
 /**
  * 1. Wide-Plank Wood PBR Maps (Diffuse, Normal, Roughness)
  */
@@ -583,7 +636,7 @@ export function createMaterialLibrary() {
   ensurePaletteMaps('escandinavo');
   ensurePaletteMaps('warmLuxury');
 
-  const concreteMaps = generateBoardConcreteMaps(p.concreteBase, 2.8, 1.6);
+  const concreteMaps = loadPbrSet('concrete-planks', { repeat: [2.8, 1.6], anisotropy: 4 });
   const polishedConcreteMaps = generatePolishedConcreteMaps(2.5, 3.0);
   const claddingMaps = generateVerticalCladdingMaps('#9b6a3e', 3, 2);
   const poolTileMaps = generatePoolTileMaps(14, 7);
@@ -633,13 +686,13 @@ export function createMaterialLibrary() {
     }),
     boardConcrete: new THREE.MeshStandardMaterial({
       name: 'boardConcrete',
-      color: new THREE.Color('#d2cec7'),
+      color: new THREE.Color('#ffffff'),
       map: concreteMaps.map,
       normalMap: concreteMaps.normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: concreteMaps.roughnessMap,
-      roughness: 0.78,
-      metalness: 0.02
+      roughness: 1.0,
+      metalness: 0.0
     }),
     polishedConcrete: new THREE.MeshPhysicalMaterial({
       name: 'polishedConcrete',
