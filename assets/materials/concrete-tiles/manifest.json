@@ -1,0 +1,39 @@
+{
+  "key": "poolTile",
+  "keys": [
+    "poolTile"
+  ],
+  "slug": "concrete-tiles",
+  "title": "Concrete Tiles",
+  "materialUuid": "ebfe7ed1-9aa3-4f9d-af2b-765faf848c60",
+  "packageUuid": "08cd4d15-89af-471e-adaf-51599dd3f46e",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Concrete_Tiles_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.602,
+    0.952
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:47.439Z"
+}

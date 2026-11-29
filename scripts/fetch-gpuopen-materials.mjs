@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 
 const API_BASE = 'https://api.matlib.gpuopen.com/api';
@@ -18,7 +19,7 @@ const API_BASE = 'https://api.matlib.gpuopen.com/api';
 const CHANNEL_NAMES = ['red', 'green', 'blue', 'alpha'];
 
 /**
- * Full 28-material MIT Public Domain catalog (M1 Pilot + M2 Production Upgrade)
+ * 30-material MIT Public Domain catalog (19 active Villa Pinar slugs + 11 unused alternatives)
  */
 export const CATALOG = [
   {
@@ -27,22 +28,25 @@ export const CATALOG = [
     title: 'Concrete Planks',
     materialUuid: '6cd4dfac-0a7b-44c2-81f6-e70ad71d1171',
     packageUuid: 'f28ff446-4cf5-42f2-9527-178006ab9cb3',
+    maxSize: 1024,
     milestone: 'M1'
   },
   {
     slug: 'concrete-plain',
-    keys: ['polishedConcrete'],
+    keys: ['polishedConcrete', 'garageCeiling'],
     title: 'Concrete Plain',
     materialUuid: '7ed0daf7-d43f-4bff-a720-b4abff1d8851',
     packageUuid: '776d4a11-c4b3-4a90-a1a5-0b9c0aa6a5ea',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'concrete-tiles',
-    keys: [],
+    keys: ['poolTile'],
     title: 'Concrete Tiles',
     materialUuid: 'ebfe7ed1-9aa3-4f9d-af2b-765faf848c60',
     packageUuid: '08cd4d15-89af-471e-adaf-51599dd3f46e',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
@@ -51,22 +55,25 @@ export const CATALOG = [
     title: 'Pale Oak Solid Wood',
     materialUuid: 'ca0978cd-367c-4ee8-9527-ace8bf030f99',
     packageUuid: '544b2e55-6425-4691-a483-c43cce1fdf48',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'european-beech-hardwood',
-    keys: ['woodCladding'],
+    keys: ['woodCladding', 'woodWalnut'],
     title: 'European Beech Hardwood',
     materialUuid: 'ec63ffd7-32c7-4890-a76c-bc7eaad9639c',
     packageUuid: '2223ed34-56b2-4a2a-b9d2-0c35e5ea0b6f',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'stack-bond-brown-wood',
-    keys: ['woodWalnut'],
+    keys: [],
     title: 'Stack Bond Brown Wood',
     materialUuid: '4f60c9d9-8ab2-492a-84fa-1194f91431ba',
     packageUuid: '40eb5bed-5f28-4aa6-9083-f708d968ec03',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
@@ -75,14 +82,16 @@ export const CATALOG = [
     title: 'Cream Onyx',
     materialUuid: '7d7bcda7-97be-4594-99de-b0b6cf753a03',
     packageUuid: '6cf55861-0252-483c-b9d5-6130ca7a5943',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'pale-pink-carrara-marble',
-    keys: ['veinedMarbleEscandinavo'],
+    keys: [],
     title: 'Pale Pink Carrara Marble',
     materialUuid: '2949ebe0-bbda-4ba8-839e-1b5733adb90b',
     packageUuid: 'a21a516f-58df-4963-9eb4-75a7c754fcb6',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
@@ -91,6 +100,7 @@ export const CATALOG = [
     title: 'Lucia Black Marble',
     materialUuid: 'd40f2ae8-5528-433d-9274-f1af7e285d52',
     packageUuid: 'febbfd24-553c-4677-a57e-8dd6883da462',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
@@ -99,46 +109,70 @@ export const CATALOG = [
     title: 'Semper Marble Gold',
     materialUuid: '522f455e-4564-49f5-8311-f197af0a2588',
     packageUuid: '52044165-afac-49c3-a568-60f13f773864',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'travertine-marble',
-    keys: ['travertine'],
+    keys: [],
     title: 'Travertine Marble',
     materialUuid: '6d6bffde-9beb-47c3-85c2-439d062af8c5',
     packageUuid: '15c90a8a-f219-4867-a08d-28c7e8379273',
+    maxSize: 1024,
+    milestone: 'M2'
+  },
+  {
+    slug: 'th-beige-marble-tiles',
+    keys: ['travertine'],
+    title: 'TH: Beige Marble Tiles',
+    materialUuid: '6879f4ae-f67d-436e-b868-d6fb93f93b39',
+    packageUuid: '4379ce01-c277-4e3f-a968-9de3197b34f3',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'th-gray-plaster',
-    keys: ['wallPlaster', 'limewashWall', 'ceilingWhite'],
+    keys: ['wallPlaster', 'ceilingWhite'],
     title: 'TH: Gray Plaster',
     materialUuid: '771b01a5-665a-4103-9323-72f37ec63d9f',
     packageUuid: 'ea24a8f8-56ae-48d1-ab9e-0d73f4d46520',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'th-clean-plaster',
-    keys: [],
+    keys: ['limewashWall'],
     title: 'TH: Clean Plaster',
     materialUuid: '21f76d75-6111-45ab-b471-427865c073b0',
     packageUuid: 'cc8b0579-edc8-47b5-af25-a5cb18c34c7c',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
     slug: 'chunky-weave-cushion-fabric',
-    keys: ['boucleSofa', 'juteRug'],
+    keys: [],
     title: 'Chunky Weave Cushion Fabric',
     materialUuid: 'f522ab33-b302-416e-8f38-618dfd7d7b8b',
     packageUuid: 'bf3acf33-914c-4b28-8f1c-3c795e87f405',
+    maxSize: 512,
+    milestone: 'M2'
+  },
+  {
+    slug: 'porcelain-ramie-fabric',
+    keys: ['boucleSofa'],
+    title: 'Porcelain Ramie Fabric',
+    materialUuid: 'd4d199de-27ee-448b-86bd-1854f0e4be25',
+    packageUuid: '7cdbdaf3-d0b8-4aa4-a1f8-ac33f7e79000',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
     slug: 'linen-hikari-fabric',
-    keys: ['accentFabric', 'sheerCurtain'],
+    keys: ['accentFabric', 'juteRug', 'sheerCurtain'],
     title: 'Linen Hikari Fabric',
     materialUuid: 'b996dcee-70d4-4d19-9974-48f0ce92f6d6',
     packageUuid: '7c6d66a3-c656-4b57-bffd-fb3d00608935',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -147,6 +181,7 @@ export const CATALOG = [
     title: 'Magnolia Curtain Fabric',
     materialUuid: '3e3a415f-1529-4d4d-8909-5e35ae2ef68a',
     packageUuid: '3e9f4571-5c13-4d0e-9ffa-504c523389e3',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -155,6 +190,7 @@ export const CATALOG = [
     title: 'TH: Brown Leather',
     materialUuid: '2f568489-6b81-43ab-aa33-cc4f7e32fdce',
     packageUuid: 'd574d280-5440-4bf8-8f04-51592bd7d151',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -163,6 +199,7 @@ export const CATALOG = [
     title: 'Aluminum Matte',
     materialUuid: '5936d911-6aed-4197-9117-8eea7cf40d65',
     packageUuid: 'b156e1ec-a7ad-4dfd-a194-19e43befeaea',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -171,14 +208,16 @@ export const CATALOG = [
     title: 'Aluminum Brushed',
     materialUuid: 'c12edfda-a5bd-4469-8147-4a6540a0a213',
     packageUuid: '8c72a069-d395-4e86-a838-b8e2401db29d',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
     slug: 'gun-metal',
-    keys: ['garageCeiling'],
+    keys: [],
     title: 'Gun Metal',
     materialUuid: '9deaf864-9f7f-4e4a-9e8f-ade76c3229d2',
     packageUuid: '9c64888f-f62d-43ba-a180-baeedc1651bf',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -187,6 +226,7 @@ export const CATALOG = [
     title: 'Black Plastic',
     materialUuid: 'a031933a-ae09-43f0-88fe-81a793aae4db',
     packageUuid: 'd849d4a8-8dd3-4a64-977c-9e95e0e8cea4',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -195,14 +235,16 @@ export const CATALOG = [
     title: 'Car Paint',
     materialUuid: 'da6ec531-f5c1-4790-ac14-8a5c51d0314e',
     packageUuid: '0277e2a4-4205-4967-a9d7-a5482e71e1ba',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
     slug: 'glazed-mosaic-tiles',
-    keys: ['poolTile'],
+    keys: [],
     title: 'Glazed Mosaic Tiles',
     materialUuid: '89aaa052-7cbd-4eee-8d4e-81a08c0ca4bd',
     packageUuid: 'f38e4ad8-366b-4728-a805-55f56fa38d91',
+    maxSize: 1024,
     milestone: 'M2'
   },
   {
@@ -211,6 +253,7 @@ export const CATALOG = [
     title: 'Bark Pine',
     materialUuid: '6401c64f-5068-4302-a2d5-6e8193b03237',
     packageUuid: 'dd2424d8-77e9-416f-ab92-d82baaa0dd35',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -219,6 +262,7 @@ export const CATALOG = [
     title: 'Ground Leaves Cover',
     materialUuid: '9d3f922d-16c5-4105-8650-6fc1deae098c',
     packageUuid: 'f8280be0-6bc4-4b75-a1b5-f4417f335f90',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -227,6 +271,7 @@ export const CATALOG = [
     title: 'Moss Ground',
     materialUuid: '79c866a3-0ec8-4102-bd2b-c18f92079a22',
     packageUuid: '403e0fa2-da61-4ba8-849f-bf7abf664b59',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -235,6 +280,7 @@ export const CATALOG = [
     title: 'TH: Various Rocks Ground',
     materialUuid: '503f50b8-6db1-4d65-b209-8befd7942324',
     packageUuid: 'dc7d9f53-4a41-48e1-ae6d-e4dda12a6c18',
+    maxSize: 512,
     milestone: 'M2'
   },
   {
@@ -243,6 +289,7 @@ export const CATALOG = [
     title: 'Sandstone',
     materialUuid: 'db903b01-0018-487e-915c-558a6cd7f46c',
     packageUuid: 'e8e8b10a-53ea-4fa1-9d0c-14d1ee4d5d65',
+    maxSize: 1024,
     milestone: 'M2'
   }
 ];
@@ -251,6 +298,7 @@ function parseArgs(argv) {
   const opts = {
     only: [],
     all: false,
+    includeUnused: false,
     force: false,
     maxSize: 1024,
     outDir: 'assets/materials'
@@ -260,6 +308,8 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--all') {
       opts.all = true;
+    } else if (arg === '--include-unused') {
+      opts.includeUnused = true;
     } else if (arg === '--force') {
       opts.force = true;
     } else if (arg === '--only' && argv[i + 1]) {
@@ -271,7 +321,7 @@ function parseArgs(argv) {
       opts.outDir = argv[++i];
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: node scripts/fetch-gpuopen-materials.mjs [--only <key|slug,...> | --all] [--force] [--max-size 1024] [--out-dir assets/materials]'
+        'Usage: node scripts/fetch-gpuopen-materials.mjs [--only <key|slug,...> | --all [--include-unused]] [--force] [--max-size 1024] [--out-dir assets/materials]'
       );
       process.exit(0);
     } else {
@@ -286,7 +336,11 @@ function parseArgs(argv) {
 }
 
 function selectCatalogEntries(opts) {
-  if (opts.all) return [...CATALOG];
+  if (opts.all) {
+    return opts.includeUnused
+      ? [...CATALOG]
+      : CATALOG.filter((item) => item.keys.length > 0);
+  }
   const selected = [];
   const seen = new Set();
   for (const token of opts.only) {
@@ -330,7 +384,7 @@ function parseXml(xmlText) {
   const root = { tag: '#root', attrs: {}, children: [] };
   const stack = [root];
   const tagRe = /<(\/?)([a-zA-Z0-9_:-]+)([^>]*?)(\/?)>/g;
-  const attrRe = /([a-zA-Z0-9_:-]+)\s*=\s*"([^"]*)"/g;
+  const attrRe = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
   let match;
   while ((match = tagRe.exec(cleaned)) !== null) {
@@ -344,7 +398,7 @@ function parseXml(xmlText) {
     attrRe.lastIndex = 0;
     let aMatch;
     while ((aMatch = attrRe.exec(rawAttrs)) !== null) {
-      attrs[aMatch[1]] = decodeXmlEntities(aMatch[2]);
+      attrs[aMatch[1]] = decodeXmlEntities(aMatch[2] ?? aMatch[3] ?? '');
     }
 
     const node = { tag, attrs, children: [] };
@@ -715,6 +769,14 @@ function parseMaterialX(mtlxPath, extractDir) {
       const a = evalInput(getInput(node, 'in1'), ctx, channelRole, nextVisited);
       const b = evalInput(getInput(node, 'in2'), ctx, channelRole, nextVisited);
       if (a?.kind === 'image' && b?.kind === 'image') {
+        if (
+          a.file === b.file &&
+          a.channel === b.channel &&
+          a.scale === b.scale &&
+          a.offset === b.offset
+        ) {
+          return a;
+        }
         return {
           ...a,
           note: a.note || 'Multi-channel <max> blend simplified to primary channel'
@@ -855,28 +917,21 @@ async function processNormal(srcPath, outPath, maxSize) {
     .removeAlpha()
     .toColourspace('srgb')
     .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
-    .webp({ nearLossless: true, quality: 90, effort: 4 })
+    .webp({ quality: 88, effort: 4 })
     .toFile(outPath);
 
   const meta = await sharp(outPath).metadata();
   return { width: meta.width, height: meta.height };
 }
 
-async function processCalibratedChannel(nodeRes, outPath, maxSize) {
+export async function processCalibratedChannel(nodeRes, outPath, maxSize, { skipIfZero = false } = {}) {
   const srcPath = nodeRes.resolvedPath;
   const meta = await sharp(srcPath).metadata();
-  const totalChannels = meta.channels || 1;
   const channelIndex = nodeRes.channel || 0;
 
-  let pipe = sharp(srcPath);
-  if (totalChannels > 1) {
-    const safeCh = Math.min(channelIndex, totalChannels - 1);
-    pipe = pipe.extractChannel(safeCh);
-  }
-
-  const { data, info } = await pipe
+  const { data, info } = await sharp(srcPath)
     .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
-    .raw()
+    .raw({ depth: meta.depth === 'ushort' ? 'ushort' : 'uchar' })
     .toBuffer({ resolveWithObject: true });
 
   const clampLow = Number.isFinite(nodeRes.clampLow) ? nodeRes.clampLow : 0;
@@ -884,26 +939,48 @@ async function processCalibratedChannel(nodeRes, outPath, maxSize) {
   const scale = Number.isFinite(nodeRes.scale) ? nodeRes.scale : 1;
   const offset = Number.isFinite(nodeRes.offset) ? nodeRes.offset : 0;
 
-  const lut = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    const norm = Math.min(clampHigh, Math.max(clampLow, offset + scale * (i / 255)));
-    lut[i] = Math.round(norm * 255);
-  }
-
   const pxCount = info.width * info.height;
-  const rgb = Buffer.allocUnsafe(pxCount * 3);
   const srcStride = info.channels || 1;
-  for (let j = 0; j < pxCount; j++) {
-    const v = lut[data[j * srcStride]];
-    const dst = j * 3;
-    rgb[dst] = v;
-    rgb[dst + 1] = v;
-    rgb[dst + 2] = v;
-  }
+  const safeCh = Math.min(channelIndex, srcStride - 1);
+  const is16Bit = info.depth === 'ushort' || data.byteLength === pxCount * srcStride * 2;
+  const samples = is16Bit
+    ? new Uint16Array(data.buffer, data.byteOffset, data.byteLength / 2)
+    : data;
 
-  await sharp(rgb, { raw: { width: info.width, height: info.height, channels: 3 } })
-    .webp({ lossless: true, effort: 4 })
-    .toFile(outPath);
+  const rgb = Buffer.allocUnsafe(pxCount * 3);
+  let minOut = 255;
+  let maxOut = 0;
+
+  if (!is16Bit) {
+    const lut = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) {
+      const norm = Math.min(clampHigh, Math.max(clampLow, offset + scale * (i / 255)));
+      lut[i] = Math.round(norm * 255);
+    }
+    for (let j = 0; j < pxCount; j++) {
+      const v = lut[samples[j * srcStride + safeCh]];
+      if (v < minOut) minOut = v;
+      if (v > maxOut) maxOut = v;
+      const dst = j * 3;
+      rgb[dst] = v;
+      rgb[dst + 1] = v;
+      rgb[dst + 2] = v;
+    }
+  } else {
+    for (let j = 0; j < pxCount; j++) {
+      const norm = Math.min(
+        clampHigh,
+        Math.max(clampLow, offset + scale * (samples[j * srcStride + safeCh] / 65535))
+      );
+      const v = Math.round(norm * 255);
+      if (v < minOut) minOut = v;
+      if (v > maxOut) maxOut = v;
+      const dst = j * 3;
+      rgb[dst] = v;
+      rgb[dst + 1] = v;
+      rgb[dst + 2] = v;
+    }
+  }
 
   const v0 = Math.min(clampHigh, Math.max(clampLow, offset));
   const v1 = Math.min(clampHigh, Math.max(clampLow, offset + scale));
@@ -912,7 +989,15 @@ async function processCalibratedChannel(nodeRes, outPath, maxSize) {
     Number(Math.max(v0, v1).toFixed(4))
   ];
 
-  return { width: info.width, height: info.height, range };
+  if (skipIfZero && maxOut === 0) {
+    return { width: info.width, height: info.height, range, minOut, maxOut, skipped: true };
+  }
+
+  await sharp(rgb, { raw: { width: info.width, height: info.height, channels: 3 } })
+    .webp({ quality: 88, effort: 4 })
+    .toFile(outPath);
+
+  return { width: info.width, height: info.height, range, minOut, maxOut, skipped: false };
 }
 
 function findMtlxFile(extractDir, preferredName) {
@@ -966,12 +1051,13 @@ async function processCatalogEntry(entry, opts) {
     };
 
     let resolution = null;
+    const effectiveMaxSize = Math.min(opts.maxSize, entry.maxSize || opts.maxSize);
 
     if (parsed.albedo?.kind === 'image' && parsed.albedo.resolvedPath) {
       resolution = await processAlbedo(
         parsed.albedo.resolvedPath,
         path.join(targetDir, 'albedo.webp'),
-        opts.maxSize
+        effectiveMaxSize
       );
       maps.albedo = 'albedo.webp';
     }
@@ -980,7 +1066,7 @@ async function processCatalogEntry(entry, opts) {
       const normalRes = await processNormal(
         parsed.normal.resolvedPath,
         path.join(targetDir, 'normal.webp'),
-        opts.maxSize
+        effectiveMaxSize
       );
       maps.normal = 'normal.webp';
       if (!resolution) resolution = normalRes;
@@ -992,7 +1078,7 @@ async function processCatalogEntry(entry, opts) {
       const rOut = await processCalibratedChannel(
         parsed.roughness,
         path.join(targetDir, 'roughness.webp'),
-        opts.maxSize
+        effectiveMaxSize
       );
       maps.roughness = 'roughness.webp';
       if (!resolution) resolution = { width: rOut.width, height: rOut.height };
@@ -1014,19 +1100,25 @@ async function processCatalogEntry(entry, opts) {
     }
 
     if (parsed.metalness?.kind === 'image' && parsed.metalness.resolvedPath) {
-      await processCalibratedChannel(
+      const metalOutPath = path.join(targetDir, 'metalness.webp');
+      const mOut = await processCalibratedChannel(
         parsed.metalness,
-        path.join(targetDir, 'metalness.webp'),
-        opts.maxSize
+        metalOutPath,
+        effectiveMaxSize,
+        { skipIfZero: true }
       );
-      maps.metalness = 'metalness.webp';
+      if (!mOut.skipped) {
+        maps.metalness = 'metalness.webp';
+      } else if (fs.existsSync(metalOutPath)) {
+        fs.rmSync(metalOutPath, { force: true });
+      }
     }
 
     if (parsed.ao?.kind === 'image' && parsed.ao.resolvedPath) {
       await processCalibratedChannel(
         parsed.ao,
         path.join(targetDir, 'ao.webp'),
-        opts.maxSize
+        effectiveMaxSize
       );
       maps.ao = 'ao.webp';
     }
@@ -1093,7 +1185,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[error]', err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((err) => {
+    console.error('[error]', err);
+    process.exit(1);
+  });
+}

@@ -1,0 +1,40 @@
+{
+  "key": "polishedConcrete",
+  "keys": [
+    "polishedConcrete",
+    "garageCeiling"
+  ],
+  "slug": "concrete-plain",
+  "title": "Concrete Plain",
+  "materialUuid": "7ed0daf7-d43f-4bff-a720-b4abff1d8851",
+  "packageUuid": "776d4a11-c4b3-4a90-a1a5-0b9c0aa6a5ea",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Concrete_Plain_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.602,
+    0.952
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:46.601Z"
+}

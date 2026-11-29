@@ -1,0 +1,39 @@
+{
+  "key": "pineSoil",
+  "keys": [
+    "pineSoil"
+  ],
+  "slug": "ground-leaves-cover",
+  "title": "Ground Leaves Cover",
+  "materialUuid": "9d3f922d-16c5-4105-8650-6fc1deae098c",
+  "packageUuid": "f8280be0-6bc4-4b75-a1b5-f4417f335f90",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Ground_Leaves_Cover_mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.07,
+    0.925
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:58.875Z"
+}

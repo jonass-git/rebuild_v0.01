@@ -1,0 +1,39 @@
+{
+  "key": "boucleSofa",
+  "keys": [
+    "boucleSofa"
+  ],
+  "slug": "porcelain-ramie-fabric",
+  "title": "Porcelain Ramie Fabric",
+  "materialUuid": "d4d199de-27ee-448b-86bd-1854f0e4be25",
+  "packageUuid": "7cdbdaf3-d0b8-4aa4-a1f8-ac33f7e79000",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Porcelain_Ramie_Fabric_Mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0,
+    0.915
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:54.541Z"
+}

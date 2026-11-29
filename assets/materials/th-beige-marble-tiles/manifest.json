@@ -1,0 +1,39 @@
+{
+  "key": "travertine",
+  "keys": [
+    "travertine"
+  ],
+  "slug": "th-beige-marble-tiles",
+  "title": "TH: Beige Marble Tiles",
+  "materialUuid": "6879f4ae-f67d-436e-b868-d6fb93f93b39",
+  "packageUuid": "4379ce01-c277-4e3f-a968-9de3197b34f3",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/TH_Beige_Marble_Tiles_roughness.png",
+    "channel": 1,
+    "channelName": "green",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.037,
+    0.853
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:51.817Z"
+}

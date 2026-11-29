@@ -1,0 +1,45 @@
+{
+  "key": "carStealthBlack",
+  "keys": [
+    "carStealthBlack",
+    "carMetallicSilver"
+  ],
+  "slug": "car-paint",
+  "title": "Car Paint",
+  "materialUuid": "da6ec531-f5c1-4790-ac14-8a5c51d0314e",
+  "packageUuid": "0277e2a4-4205-4967-a9d7-a5482e71e1ba",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": null,
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Car_Paint_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": true,
+    "note": "Secondary <subtract> term simplified to primary image channel"
+  },
+  "roughnessRange": [
+    0.222,
+    0.498
+  ],
+  "scalarMetalness": 1,
+  "scalarBaseColor": [
+    0.5843139,
+    0.19215536,
+    0
+  ],
+  "coat": 1,
+  "coatRoughness": 0.05,
+  "fetchedAt": "2026-11-29T22:18:57.396Z"
+}

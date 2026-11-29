@@ -1,0 +1,40 @@
+{
+  "key": "woodCladding",
+  "keys": [
+    "woodCladding",
+    "woodWalnut"
+  ],
+  "slug": "european-beech-hardwood",
+  "title": "European Beech Hardwood",
+  "materialUuid": "ec63ffd7-32c7-4890-a76c-bc7eaad9639c",
+  "packageUuid": "2223ed34-56b2-4a2a-b9d2-0c35e5ea0b6f",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/European_Beech_Hardwood_Eoropean_Beech_Hardwood_Mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0,
+    0.915
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:49.248Z"
+}

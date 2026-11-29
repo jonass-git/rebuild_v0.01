@@ -1,0 +1,39 @@
+{
+  "key": "lawnGrass",
+  "keys": [
+    "lawnGrass"
+  ],
+  "slug": "moss-ground",
+  "title": "Moss Ground",
+  "materialUuid": "79c866a3-0ec8-4102-bd2b-c18f92079a22",
+  "packageUuid": "403e0fa2-da61-4ba8-849f-bf7abf664b59",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Moss_Ground_mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.07,
+    0.925
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:59.665Z"
+}

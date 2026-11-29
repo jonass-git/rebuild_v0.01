@@ -1,0 +1,39 @@
+{
+  "key": "cognacLeather",
+  "keys": [
+    "cognacLeather"
+  ],
+  "slug": "th-brown-leather",
+  "title": "TH: Brown Leather",
+  "materialUuid": "2f568489-6b81-43ab-aa33-cc4f7e32fdce",
+  "packageUuid": "d574d280-5440-4bf8-8f04-51592bd7d151",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/TH_Brown_Leather_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.229,
+    0.717
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:55.980Z"
+}

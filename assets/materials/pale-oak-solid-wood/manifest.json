@@ -1,0 +1,40 @@
+{
+  "key": "woodFloor",
+  "keys": [
+    "woodFloor",
+    "woodBeam"
+  ],
+  "slug": "pale-oak-solid-wood",
+  "title": "Pale Oak Solid Wood",
+  "materialUuid": "ca0978cd-367c-4ee8-9527-ace8bf030f99",
+  "packageUuid": "544b2e55-6425-4691-a483-c43cce1fdf48",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Pale_Oak_Solid_Wood_Mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0,
+    0.915
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:48.453Z"
+}

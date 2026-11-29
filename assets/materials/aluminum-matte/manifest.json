@@ -1,0 +1,40 @@
+{
+  "key": "matteBlackMetal",
+  "keys": [
+    "matteBlackMetal",
+    "roofFascia"
+  ],
+  "slug": "aluminum-matte",
+  "title": "Aluminum Matte",
+  "materialUuid": "5936d911-6aed-4197-9117-8eea7cf40d65",
+  "packageUuid": "b156e1ec-a7ad-4dfd-a194-19e43befeaea",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Aluminum_Matte_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0,
+    1
+  ],
+  "scalarMetalness": 1,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:56.472Z"
+}

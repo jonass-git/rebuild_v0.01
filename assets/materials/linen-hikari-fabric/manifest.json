@@ -1,0 +1,41 @@
+{
+  "key": "accentFabric",
+  "keys": [
+    "accentFabric",
+    "juteRug",
+    "sheerCurtain"
+  ],
+  "slug": "linen-hikari-fabric",
+  "title": "Linen Hikari Fabric",
+  "materialUuid": "b996dcee-70d4-4d19-9974-48f0ce92f6d6",
+  "packageUuid": "7c6d66a3-c656-4b57-bffd-fb3d00608935",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Linen_Hikari_Fabric_Mask.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0,
+    0.915
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:55.262Z"
+}

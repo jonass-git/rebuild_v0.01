@@ -1,0 +1,39 @@
+{
+  "key": "veinedMarble",
+  "keys": [
+    "veinedMarble"
+  ],
+  "slug": "cream-onyx",
+  "title": "Cream Onyx",
+  "materialUuid": "7d7bcda7-97be-4594-99de-b0b6cf753a03",
+  "packageUuid": "6cf55861-0252-483c-b9d5-6130ca7a5943",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Cream_Onyx_roughness.png",
+    "channel": 0,
+    "channelName": "red",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.123,
+    0.492
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:50.064Z"
+}

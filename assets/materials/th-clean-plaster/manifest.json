@@ -1,0 +1,39 @@
+{
+  "key": "limewashWall",
+  "keys": [
+    "limewashWall"
+  ],
+  "slug": "th-clean-plaster",
+  "title": "TH: Clean Plaster",
+  "materialUuid": "21f76d75-6111-45ab-b471-427865c073b0",
+  "packageUuid": "cc8b0579-edc8-47b5-af25-a5cb18c34c7c",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/TH_Clean_Plaster_roughness.png",
+    "channel": 1,
+    "channelName": "green",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.037,
+    0.853
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:53.892Z"
+}

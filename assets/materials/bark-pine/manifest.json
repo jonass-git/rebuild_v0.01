@@ -1,0 +1,39 @@
+{
+  "key": "pineBark",
+  "keys": [
+    "pineBark"
+  ],
+  "slug": "bark-pine",
+  "title": "Bark Pine",
+  "materialUuid": "6401c64f-5068-4302-a2d5-6e8193b03237",
+  "packageUuid": "dd2424d8-77e9-416f-ab92-d82baaa0dd35",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/Bark_Pine_mask.png",
+    "channel": 3,
+    "channelName": "alpha",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.087,
+    1
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:58.119Z"
+}

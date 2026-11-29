@@ -1,0 +1,40 @@
+{
+  "key": "wallPlaster",
+  "keys": [
+    "wallPlaster",
+    "ceilingWhite"
+  ],
+  "slug": "th-gray-plaster",
+  "title": "TH: Gray Plaster",
+  "materialUuid": "771b01a5-665a-4103-9323-72f37ec63d9f",
+  "packageUuid": "ea24a8f8-56ae-48d1-ab9e-0d73f4d46520",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "maps": {
+    "albedo": "albedo.webp",
+    "normal": "normal.webp",
+    "roughness": "roughness.webp",
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": {
+    "file": "textures/TH_Gray_Plaster_roughness.png",
+    "channel": 1,
+    "channelName": "green",
+    "calibratedInMap": true,
+    "inverted": false
+  },
+  "roughnessRange": [
+    0.037,
+    0.853
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": null,
+  "coat": 0,
+  "coatRoughness": 0.1,
+  "fetchedAt": "2026-11-29T22:18:52.885Z"
+}

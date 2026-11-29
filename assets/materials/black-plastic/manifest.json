@@ -1,0 +1,37 @@
+{
+  "key": "cabinetMatteDark",
+  "keys": [
+    "cabinetMatteDark"
+  ],
+  "slug": "black-plastic",
+  "title": "Black Plastic",
+  "materialUuid": "a031933a-ae09-43f0-88fe-81a793aae4db",
+  "packageUuid": "d849d4a8-8dd3-4a64-977c-9e95e0e8cea4",
+  "packageLabel": "1k 8b",
+  "license": "MIT Public Domain",
+  "resolution": {
+    "width": 512,
+    "height": 512
+  },
+  "maps": {
+    "albedo": null,
+    "normal": "normal.webp",
+    "roughness": null,
+    "metalness": null,
+    "ao": null
+  },
+  "roughnessSource": null,
+  "roughnessRange": [
+    0.1,
+    0.1
+  ],
+  "scalarMetalness": 0,
+  "scalarBaseColor": [
+    0.00719342,
+    0.00719342,
+    0.00719342
+  ],
+  "coat": 0,
+  "coatRoughness": null,
+  "fetchedAt": "2026-11-29T22:18:56.898Z"
+}
