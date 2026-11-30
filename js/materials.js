@@ -26,14 +26,19 @@ function makeTexture(canvas, isColor = true, repeatX = 1, repeatY = 1) {
 }
 
 const pbrTextureLoader = new THREE.TextureLoader();
+const sourceTextureCache = new Map();
+const textureVariantCache = new Map();
+const sourceLoadWaiters = new Map();
 
 /**
  * Load optimized PBR texture maps from assets/materials/<slug>/
+ * Deduplicates TextureSource allocations via sourceTextureCache and shares matching variants.
  */
 export function loadPbrSet(slug, options = {}) {
   const {
     ext = 'webp',
     repeat = [1, 1],
+    rotation = 0,
     anisotropy = 4,
     maps = ['albedo', 'normal', 'roughness'],
     flipY = true,
@@ -45,24 +50,65 @@ export function loadPbrSet(slug, options = {}) {
   const cappedAnisotropy = Math.min(Number.isFinite(anisotropy) ? anisotropy : 4, 4);
 
   const loadMap = (name, isColor) => {
-    const url = new URL(`../assets/materials/${slug}/${name}.${ext}`, import.meta.url).href;
-    const tex = pbrTextureLoader.load(
-      url,
-      (loaded) => {
-        loaded.needsUpdate = true;
-      },
-      undefined,
-      (err) => {
-        console.error(`[PBR] Failed to load texture: ${url}`, err);
-        if (typeof onError === 'function') onError(url, err);
-      }
-    );
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
+    const sourceKey = `${slug}:${name}:${ext}:${flipY}:${isColor}:${cappedAnisotropy}`;
+    const variantKey = `${sourceKey}:${rx}:${ry}:${rotation}`;
+
+    if (textureVariantCache.has(variantKey)) {
+      return textureVariantCache.get(variantKey);
+    }
+
+    let baseTex = sourceTextureCache.get(sourceKey);
+    if (!baseTex) {
+      const url = new URL(`../assets/materials/${slug}/${name}.${ext}`, import.meta.url).href;
+      const waiters = new Set();
+      sourceLoadWaiters.set(sourceKey, waiters);
+
+      baseTex = pbrTextureLoader.load(
+        url,
+        (loaded) => {
+          loaded.needsUpdate = true;
+          const pending = sourceLoadWaiters.get(sourceKey);
+          if (pending) {
+            for (const clone of pending) {
+              clone.needsUpdate = true;
+            }
+          }
+        },
+        undefined,
+        (err) => {
+          console.error(`[PBR] Failed to load texture: ${url}`, err);
+          if (typeof onError === 'function') onError(url, err);
+        }
+      );
+      baseTex.wrapS = THREE.RepeatWrapping;
+      baseTex.wrapT = THREE.RepeatWrapping;
+      baseTex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      baseTex.anisotropy = cappedAnisotropy;
+      baseTex.flipY = flipY;
+      sourceTextureCache.set(sourceKey, baseTex);
+    }
+
+    const canReuseBase = !Array.from(textureVariantCache.values()).includes(baseTex);
+    const tex = canReuseBase ? baseTex : baseTex.clone();
+    if (!canReuseBase) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = baseTex.colorSpace;
+      tex.anisotropy = cappedAnisotropy;
+      tex.flipY = flipY;
+      sourceLoadWaiters.get(sourceKey)?.add(tex);
+    }
+
     tex.repeat.set(rx, ry);
-    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.anisotropy = cappedAnisotropy;
-    tex.flipY = flipY;
+    if (rotation !== 0) {
+      tex.center.set(0.5, 0.5);
+      tex.rotation = rotation;
+    } else {
+      tex.center.set(0, 0);
+      tex.rotation = 0;
+    }
+
+    textureVariantCache.set(variantKey, tex);
     return tex;
   };
 
@@ -218,14 +264,14 @@ const paletteMapCache = {};
 function ensureMarbleCaches() {
   if (!paletteMapCache.lightMarble) {
     paletteMapCache.lightMarble = loadPbrSet('cream-onyx', {
-      repeat: [1.6, 1.6],
+      repeat: [1, 1],
       anisotropy: 4,
       maps: ['albedo', 'normal', 'roughness']
     });
   }
   if (!paletteMapCache.darkMarble) {
     paletteMapCache.darkMarble = loadPbrSet('lucia-black-marble', {
-      repeat: [1.6, 1.6],
+      repeat: [1, 1],
       anisotropy: 4,
       maps: ['albedo', 'normal', 'roughness']
     });
@@ -240,128 +286,114 @@ export function createMaterialLibrary() {
   const tints = PBR_PALETTE_TINTS.moderno;
   const marbleCaches = ensureMarbleCaches();
 
-  const woodFloorMaps = loadPbrSet('pale-oak-solid-wood', {
-    repeat: [5, 5],
+  const oakWoodMaps = loadPbrSet('pale-oak-solid-wood', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const woodBeamMaps = loadPbrSet('pale-oak-solid-wood', {
-    repeat: [2, 1],
+  const woodFloorMaps = oakWoodMaps;
+  const woodBeamMaps = oakWoodMaps;
+
+  const beechWoodMaps = loadPbrSet('european-beech-hardwood', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const woodWalnutMaps = loadPbrSet('european-beech-hardwood', {
-    repeat: [3, 3],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const woodCladdingMaps = loadPbrSet('european-beech-hardwood', {
-    repeat: [3, 2],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const woodWalnutMaps = beechWoodMaps;
+  const woodCladdingMaps = beechWoodMaps;
+
   const concretePlanksMaps = loadPbrSet('concrete-planks', {
-    repeat: [2.8, 1.6],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const polishedConcreteMaps = loadPbrSet('concrete-plain', {
-    repeat: [2.5, 3.0],
+
+  const concretePlainMaps = loadPbrSet('concrete-plain', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const wallPlasterMaps = loadPbrSet('th-gray-plaster', {
-    repeat: [2.5, 2.5],
+  const polishedConcreteMaps = concretePlainMaps;
+  const garageCeilingMaps = concretePlainMaps;
+
+  const grayPlasterMaps = loadPbrSet('th-gray-plaster', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
+  const wallPlasterMaps = grayPlasterMaps;
+  const ceilingPlasterMaps = grayPlasterMaps;
+
   const limewashWallMaps = loadPbrSet('th-clean-plaster', {
-    repeat: [2.0, 2.0],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const ceilingPlasterMaps = loadPbrSet('th-gray-plaster', {
-    repeat: [3, 3],
-    anisotropy: 4,
-    maps: ['normal', 'roughness']
-  });
-  const garageCeilingMaps = loadPbrSet('concrete-plain', {
-    repeat: [3, 3],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
   const travertineMaps = loadPbrSet('th-beige-marble-tiles', {
-    repeat: [2.5, 2.5],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
   const boucleSofaMaps = loadPbrSet('porcelain-ramie-fabric', {
-    repeat: [10, 10],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const accentFabricMaps = loadPbrSet('linen-hikari-fabric', {
-    repeat: [8, 8],
+
+  const linenFabricMaps = loadPbrSet('linen-hikari-fabric', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const juteRugMaps = loadPbrSet('linen-hikari-fabric', {
-    repeat: [8, 8],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const accentFabricMaps = linenFabricMaps;
+  const juteRugMaps = linenFabricMaps;
+  const sheerCurtainMaps = linenFabricMaps;
+
   const cognacLeatherMaps = loadPbrSet('th-brown-leather', {
-    repeat: [3, 3],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
-  const sheerCurtainMaps = loadPbrSet('linen-hikari-fabric', {
-    repeat: [4, 4],
-    anisotropy: 4,
-    maps: ['normal', 'roughness']
-  });
-  const matteBlackMetalMaps = loadPbrSet('aluminum-matte', {
-    repeat: [2, 2],
+
+  const aluminumMatteMaps = loadPbrSet('aluminum-matte', {
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
+  const matteBlackMetalMaps = aluminumMatteMaps;
+  const roofFasciaMaps = aluminumMatteMaps;
+
   const cabinetPlasticMaps = loadPbrSet('black-plastic', {
-    repeat: [4, 4],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['normal']
   });
-  const roofFasciaMaps = loadPbrSet('aluminum-matte', {
-    repeat: [4, 2],
-    anisotropy: 4,
-    maps: ['albedo', 'normal']
-  });
   const poolTileMaps = loadPbrSet('concrete-tiles', {
-    repeat: [7, 3.5],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal']
   });
-  const carStealthMaps = loadPbrSet('car-paint', {
+
+  const carPaintMaps = loadPbrSet('car-paint', {
     repeat: [2, 2],
     anisotropy: 4,
     maps: ['normal', 'roughness']
   });
-  const carSilverMaps = loadPbrSet('car-paint', {
-    repeat: [2, 2],
-    anisotropy: 4,
-    maps: ['normal', 'roughness']
-  });
+  const carStealthMaps = carPaintMaps;
+  const carSilverMaps = carPaintMaps;
+
   const barkMaps = loadPbrSet('bark-pine', {
     repeat: [2, 4],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
   const lawnMaps = loadPbrSet('moss-ground', {
-    repeat: [14, 14],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
   const soilMaps = loadPbrSet('ground-leaves-cover', {
-    repeat: [28, 28],
+    repeat: [1, 1],
     anisotropy: 4,
     maps: ['albedo', 'normal', 'roughness']
   });
@@ -646,7 +678,7 @@ export function createMaterialLibrary() {
     }),
     carMetallicSilver: new THREE.MeshPhysicalMaterial({
       name: 'carMetallicSilver',
-      color: new THREE.Color('#8e98a3'),
+      color: new THREE.Color('#7c8691'),
       normalMap: carSilverMaps.normalMap,
       normalScale: new THREE.Vector2(0.08, 0.08),
       roughnessMap: carSilverMaps.roughnessMap,
@@ -654,7 +686,7 @@ export function createMaterialLibrary() {
       metalness: 0.72,
       clearcoat: 0.18,
       clearcoatRoughness: 0.32,
-      envMapIntensity: 0.48
+      envMapIntensity: 0.40
     }),
     carTaillightRed: new THREE.MeshStandardMaterial({
       name: 'carTaillightRed',
@@ -820,12 +852,21 @@ export function disposeMaterialLibrary(materials) {
   for (const cached of Object.values(paletteMapCache)) {
     collectSet(cached);
   }
+  for (const tex of sourceTextureCache.values()) {
+    if (tex?.isTexture) textures.add(tex);
+  }
+  for (const tex of textureVariantCache.values()) {
+    if (tex?.isTexture) textures.add(tex);
+  }
   for (const tex of textures) {
     tex.dispose();
   }
   for (const key of Object.keys(paletteMapCache)) {
     delete paletteMapCache[key];
   }
+  sourceTextureCache.clear();
+  textureVariantCache.clear();
+  sourceLoadWaiters.clear();
   for (const mat of Object.values(materials || {})) {
     if (mat?.isMaterial) {
       mat.dispose();
