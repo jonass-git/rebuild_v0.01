@@ -26,6 +26,7 @@ import {
 import {
   createMaterialLibrary,
   applyMaterialPalette,
+  disposeMaterialLibrary,
   createSkyDomeMaterial
 } from './materials.js';
 import { buildVillaPinar } from './villaBuilder.js';
@@ -84,7 +85,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 0.98;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, appState.isMobile ? 1.4 : 2.0));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -108,11 +109,14 @@ cameraRig.name = 'VRCameraRig';
 cameraRig.add(camera);
 scene.add(cameraRig);
 
+const roomEnvironment = new RoomEnvironment();
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
-const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+const envTexture = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
+roomEnvironment.dispose();
+pmremGenerator.dispose();
 scene.environment = envTexture;
-scene.environmentIntensity = 0.56;
+scene.environmentIntensity = 0.46;
 
 const skyMaterial = createSkyDomeMaterial();
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 32, 24), skyMaterial);
@@ -133,18 +137,87 @@ sunLight.shadow.bias = -0.0005;
 sunLight.shadow.normalBias = 0.02;
 scene.add(sunLight);
 
-const hemiLight = new THREE.HemisphereLight('#e8986b', '#59473a', 0.72);
+const hemiLight = new THREE.HemisphereLight('#e8986b', '#59473a', 0.66);
 scene.add(hemiLight);
 
-const ambientLight = new THREE.AmbientLight('#f2ccb6', 0.56);
+const ambientLight = new THREE.AmbientLight('#f2ccb6', 0.46);
 scene.add(ambientLight);
 
 const materials = createMaterialLibrary();
 const villa = buildVillaPinar(scene, materials);
 
+// Zero-overhead pre-OutputPass scene telemetry (captures real scene + shadow pass stats)
+const FRAME_WINDOW = 30;
+const frameDeltaRing = new Float32Array(FRAME_WINDOW);
+let frameRingIdx = 0;
+let frameRingCount = 0;
+let frameRingSum = 0;
+let lastFrameStamp = performance.now();
+
+const villaMetrics = {
+  triangles: 0,
+  calls: 0,
+  lines: 0,
+  points: 0,
+  geometries: 0,
+  textures: 0,
+  programs: 0,
+  pipeline: 'composer',
+  frameMs: 0,
+  avgFrameMs: 0,
+  lastFrameStats: {
+    triangles: 0,
+    calls: 0,
+    lines: 0,
+    points: 0,
+    geometries: 0,
+    textures: 0,
+    programs: 0,
+    pipeline: 'composer'
+  }
+};
+window.__villaMetrics = villaMetrics;
+
+function recordRenderMetrics(ren, pipeline) {
+  const rInfo = ren.info.render;
+  const mInfo = ren.info.memory;
+  const programsCount = ren.info.programs ? ren.info.programs.length : 0;
+
+  villaMetrics.triangles = rInfo.triangles;
+  villaMetrics.calls = rInfo.calls;
+  villaMetrics.lines = rInfo.lines;
+  villaMetrics.points = rInfo.points;
+  villaMetrics.geometries = mInfo.geometries;
+  villaMetrics.textures = mInfo.textures;
+  villaMetrics.programs = programsCount;
+  villaMetrics.pipeline = pipeline;
+
+  const snap = villaMetrics.lastFrameStats;
+  snap.triangles = rInfo.triangles;
+  snap.calls = rInfo.calls;
+  snap.lines = rInfo.lines;
+  snap.points = rInfo.points;
+  snap.geometries = mInfo.geometries;
+  snap.textures = mInfo.textures;
+  snap.programs = programsCount;
+  snap.pipeline = pipeline;
+}
+
+function getSceneStats() {
+  return {
+    ...villaMetrics,
+    lastFrameStats: { ...villaMetrics.lastFrameStats }
+  };
+}
+
 // Post-processing Composer: RenderPass + GTAOPass + UnrealBloomPass + OutputPass
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
+const origRenderPassRender = renderPass.render.bind(renderPass);
+renderPass.render = (ren, writeBuffer, readBuffer, deltaTime, maskActive) => {
+  origRenderPassRender(ren, writeBuffer, readBuffer, deltaTime, maskActive);
+  recordRenderMetrics(ren, 'composer');
+};
 composer.addPass(renderPass);
 
 const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
@@ -403,6 +476,7 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     scene.fog.color.copy(targetFog);
     scene.fog.density = preset.fogDensity;
     renderer.toneMappingExposure = preset.exposure;
+    scene.environmentIntensity = preset.envIntensity ?? 0.48;
 
     skyMaterial.uniforms.uSunDir.value.copy(targetSunDir);
     skyMaterial.uniforms.uZenithColor.value.copy(targetZenith);
@@ -447,6 +521,7 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
   gsap.to(scene.fog.color, { r: targetFog.r, g: targetFog.g, b: targetFog.b, duration: dur });
   gsap.to(scene.fog, { density: preset.fogDensity, duration: dur });
   gsap.to(renderer, { toneMappingExposure: preset.exposure, duration: dur });
+  gsap.to(scene, { environmentIntensity: preset.envIntensity ?? 0.48, duration: dur });
 
   gsap.to(skyMaterial.uniforms.uZenithColor.value, { r: targetZenith.r, g: targetZenith.g, b: targetZenith.b, duration: dur });
   gsap.to(skyMaterial.uniforms.uHorizonColor.value, { r: targetHorizon.r, g: targetHorizon.g, b: targetHorizon.b, duration: dur });
@@ -1182,7 +1257,7 @@ document.getElementById('door-interaction-prompt')?.addEventListener('click', ()
   if (appState.walk.nearestDoor) appState.walk.nearestDoor.toggle();
 });
 
-window.addEventListener('keydown', (e) => {
+function onKeyDown(e) {
   if (e.code === 'KeyE' && appState.mode === 'walk' && appState.walk.nearestDoor) {
     appState.walk.nearestDoor.toggle();
     return;
@@ -1211,9 +1286,9 @@ window.addEventListener('keydown', (e) => {
       appState.walk.keys.shift = true;
       break;
   }
-});
+}
 
-window.addEventListener('keyup', (e) => {
+function onKeyUp(e) {
   switch (e.code) {
     case 'KeyW':
     case 'ArrowUp':
@@ -1236,22 +1311,25 @@ window.addEventListener('keyup', (e) => {
       appState.walk.keys.shift = false;
       break;
   }
-});
+}
+
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', onKeyUp);
 
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0 };
 
-canvas.addEventListener('pointerdown', (e) => {
+function onCanvasPointerDown(e) {
   pointerDownPos = { x: e.clientX, y: e.clientY };
   if (appState.mode === 'walk') {
     appState.walk.isDraggingLook = true;
     appState.walk.lastPointer.x = e.clientX;
     appState.walk.lastPointer.y = e.clientY;
   }
-});
+}
 
-window.addEventListener('pointermove', (e) => {
+function onPointerMove(e) {
   appState.pointerParallax.targetX = (e.clientX / window.innerWidth - 0.5) * 2;
   appState.pointerParallax.targetY = -(e.clientY / window.innerHeight - 0.5) * 2;
 
@@ -1276,9 +1354,9 @@ window.addEventListener('pointermove', (e) => {
       );
     }
   }
-});
+}
 
-window.addEventListener('pointerup', (e) => {
+function onPointerUp(e) {
   appState.walk.isDraggingLook = false;
 
   const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
@@ -1295,7 +1373,11 @@ window.addEventListener('pointerup', (e) => {
       if (door) door.toggle();
     }
   }
-});
+}
+
+canvas.addEventListener('pointerdown', onCanvasPointerDown);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
 
 const joystickZone = document.getElementById('mobile-joystick-zone');
 const joystickKnob = document.getElementById('mobile-joystick-knob');
@@ -1337,7 +1419,7 @@ if (joystickZone && joystickKnob) {
   joystickZone.addEventListener('pointercancel', resetJoystick);
 }
 
-window.addEventListener('resize', () => {
+function onResize() {
   if (renderer.xr.isPresenting) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -1358,7 +1440,9 @@ window.addEventListener('resize', () => {
   if (appState.mode === 'scroll') {
     applyScrollCameraAtProgress(appState.smoothScrollProgress);
   }
-});
+}
+
+window.addEventListener('resize', onResize);
 
 // ============================================================================
 // 8B. WEBXR VR VIEWING, CONTROLLERS & SMOOTH HEADSET TRAVERSAL
@@ -1658,6 +1742,17 @@ function animate() {
   const isPresentingVR = renderer.xr.isPresenting;
   if (document.hidden && !isPresentingVR) return;
 
+  const now = performance.now();
+  const frameDeltaMs = Math.max(0, Math.min(now - lastFrameStamp, 250));
+  lastFrameStamp = now;
+  frameRingSum -= frameDeltaRing[frameRingIdx];
+  frameDeltaRing[frameRingIdx] = frameDeltaMs;
+  frameRingSum += frameDeltaMs;
+  frameRingIdx = (frameRingIdx + 1) % FRAME_WINDOW;
+  if (frameRingCount < FRAME_WINDOW) frameRingCount++;
+  villaMetrics.frameMs = Number(frameDeltaMs.toFixed(2));
+  villaMetrics.avgFrameMs = Number((frameRingSum / frameRingCount).toFixed(2));
+
   const dt = Math.min(clock.getDelta(), 1 / 30);
   const elapsed = clock.getElapsedTime();
 
@@ -1668,6 +1763,7 @@ function animate() {
   if (isPresentingVR) {
     handleVRTraversal(dt);
     renderer.render(scene, camera);
+    recordRenderMetrics(renderer, 'xr');
     return;
   }
 
@@ -1702,6 +1798,59 @@ function animate() {
 
 renderer.setAnimationLoop(animate);
 
+let isDisposed = false;
+
+export function disposeApp() {
+  if (isDisposed) return;
+  isDisposed = true;
+
+  renderer.setAnimationLoop(null);
+  ScrollTrigger.getAll().forEach((st) => st.kill());
+  gsap.globalTimeline.clear();
+
+  window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('keyup', onKeyUp);
+  canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+  window.removeEventListener('resize', onResize);
+  window.removeEventListener('pagehide', onPageHide);
+  orbitControls.dispose();
+
+  villa.dispose();
+  disposeMaterialLibrary(materials);
+
+  skyMaterial.dispose();
+  sunLight.shadow?.map?.dispose();
+  envTexture?.dispose();
+  scene.environment = null;
+
+  const remainingGeos = new Set();
+  const remainingMats = new Set();
+  scene.traverse((obj) => {
+    if (obj.geometry) remainingGeos.add(obj.geometry);
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => remainingMats.add(m));
+      else remainingMats.add(obj.material);
+    }
+  });
+  for (const g of remainingGeos) g.dispose();
+  for (const m of remainingMats) m.dispose();
+
+  gtaoPass.dispose();
+  bloomPass.dispose();
+  outputPass.dispose();
+  composer.dispose();
+  renderer.dispose();
+}
+
+function onPageHide(event) {
+  if (!event.persisted) {
+    disposeApp();
+  }
+}
+window.addEventListener('pagehide', onPageHide);
+
 window.__VILLA_PINAR__ = {
   appState,
   scene,
@@ -1718,5 +1867,8 @@ window.__VILLA_PINAR__ = {
   enterInteractiveTour,
   exitInteractiveTour,
   teleportToRoom,
-  applyScrollCameraAtProgress
+  applyScrollCameraAtProgress,
+  getSceneStats,
+  getRenderStats: getSceneStats,
+  dispose: disposeApp
 };
