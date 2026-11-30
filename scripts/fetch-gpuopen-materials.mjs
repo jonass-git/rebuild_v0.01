@@ -376,7 +376,7 @@ function decodeXmlEntities(str) {
     .replace(/&amp;/g, '&');
 }
 
-function parseXml(xmlText) {
+export function parseXml(xmlText) {
   const cleaned = xmlText
     .replace(/<\?[\s\S]*?\?>/g, '')
     .replace(/<!--[\s\S]*?-->/g, '');
@@ -928,10 +928,16 @@ export async function processCalibratedChannel(nodeRes, outPath, maxSize, { skip
   const srcPath = nodeRes.resolvedPath;
   const meta = await sharp(srcPath).metadata();
   const channelIndex = nodeRes.channel || 0;
+  const isUshortInput = meta.depth === 'ushort';
 
-  const { data, info } = await sharp(srcPath)
+  let pipeline = sharp(srcPath);
+  if (isUshortInput) {
+    pipeline = pipeline.toColourspace(meta.channels === 1 ? 'grey16' : 'rgb16');
+  }
+
+  const { data, info } = await pipeline
     .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
-    .raw({ depth: meta.depth === 'ushort' ? 'ushort' : 'uchar' })
+    .raw({ depth: isUshortInput ? 'ushort' : 'uchar' })
     .toBuffer({ resolveWithObject: true });
 
   const clampLow = Number.isFinite(nodeRes.clampLow) ? nodeRes.clampLow : 0;
