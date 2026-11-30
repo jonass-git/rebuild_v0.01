@@ -581,9 +581,22 @@ body.tour-mode-active .btn-header-tour {
   transition: max-width 220ms var(--ease-out), opacity 200ms var(--ease-out);
 }
 
+#chapter-rail-list:hover {
+  background: rgba(12, 16, 22, 0.9);
+}
+
 #chapter-rail-list:hover .rail-label {
   max-width: 130px;
   opacity: 1;
+}
+
+@media (min-width: 901px) {
+  .scroll-chapter.align-right .chapter-card {
+    transition: border-color 300ms var(--ease-out), transform 300ms var(--ease-out), margin-right 220ms var(--ease-out);
+  }
+  body:has(#chapter-rail-nav:hover) .scroll-chapter.align-right .chapter-card {
+    margin-right: 148px;
+  }
 }
 
 .rail-btn.active {
@@ -733,17 +746,30 @@ body.tour-mode-active #interactive-tour-hud {
   pointer-events: auto;
 }
 
-/* Top-Center Submode Bar */
-.tour-top-bar {
+/* Top-Center Submode & Dollhouse HUD Stack */
+.tour-top-hud {
   position: absolute;
   top: 72px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  pointer-events: none;
+}
+
+.tour-top-bar {
+  position: static;
+  transform: none;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 100%;
   padding: 8px 12px;
   border-radius: 999px;
 }
@@ -765,12 +791,13 @@ body.tour-mode-active #interactive-tour-hud {
 
 /* Dollhouse Roof Level Sub-Selector */
 #dollhouse-level-controls {
-  position: absolute;
-  top: 132px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
+  transform: none;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
+  max-width: 100%;
   padding: 6px 10px;
   border-radius: 999px;
 }
@@ -1006,12 +1033,22 @@ body.tour-mode-active #interactive-tour-hud {
 }
 
 /* ============================================================================
-   8. RESPONSIVE ADAPTATION (<= 900px Mobile & Tablet)
+   8. RESPONSIVE ADAPTATION (<= 1320px Compact Desktop & <= 900px Mobile/Tablet)
    ============================================================================ */
+@media (max-width: 1320px) {
+  .tour-left-panel {
+    top: 188px;
+  }
+}
+
 @media (max-width: 900px) {
   .top-header {
     padding: 8px 10px;
     gap: 8px;
+    background: rgba(8, 12, 18, 0.9);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid rgba(255, 248, 235, 0.1);
   }
 
   .brand-identity {
@@ -1077,7 +1114,7 @@ body.tour-mode-active #interactive-tour-hud {
   }
 
   .scroll-chapter {
-    padding: 72px 14px 128px;
+    padding: 72px 14px calc(116px + 6dvh);
     align-items: flex-end;
   }
 
@@ -1136,9 +1173,15 @@ body.tour-mode-active #interactive-tour-hud {
     display: none;
   }
 
-  .tour-top-bar {
+  .tour-top-hud {
     top: 56px;
     width: calc(100vw - 20px);
+    max-width: 748px;
+    gap: 6px;
+  }
+
+  .tour-top-bar {
+    width: 100%;
     padding: 5px 8px;
     gap: 5px;
     border-radius: 14px;
@@ -1150,9 +1193,16 @@ body.tour-mode-active #interactive-tour-hud {
   }
 
   #dollhouse-level-controls {
-    top: 186px;
-    width: calc(100vw - 24px);
-    justify-content: center;
+    width: auto;
+    max-width: 100%;
+    padding: 5px 8px;
+    gap: 5px;
+    border-radius: 14px;
+  }
+
+  .level-btn {
+    padding: 4px 9px;
+    font-size: 0.66rem;
   }
 
   .minimap-card {
@@ -1163,9 +1213,13 @@ body.tour-mode-active #interactive-tour-hud {
   }
 
   .tour-left-panel {
-    top: 128px;
+    top: 138px;
     left: 12px;
     max-width: 210px;
+  }
+
+  .tour-top-hud:has(#dollhouse-level-controls:not(.hidden)) ~ .tour-left-panel {
+    top: 218px;
   }
 
   #door-interaction-prompt {

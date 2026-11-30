@@ -133,33 +133,35 @@
 
   <!-- 7. FULL INTERACTIVE TOUR HUD (1st Person, Dollhouse, Guided Tour, Minimap, Doors, Joystick) -->
   <section id="interactive-tour-hud" aria-hidden="true" aria-label="Controles del Tour Interactivo">
-    <!-- Top Submode Switcher -->
-    <div class="tour-top-bar glass-panel hud-interactive" role="toolbar" aria-label="Modos de cámara del tour">
-      <button type="button" class="tour-submode-btn active" data-tour-submode="walk" aria-pressed="true">
-        1ª Persona (Caminar)
-      </button>
-      <button type="button" class="tour-submode-btn" data-tour-submode="dollhouse" aria-pressed="false">
-        Vista Dollhouse (Maqueta 3D)
-      </button>
-      <button type="button" class="tour-submode-btn" data-tour-submode="autotour" aria-pressed="false">
-        Tour Guiado Automático
-      </button>
-      <button type="button" class="tour-submode-btn" id="btn-back-to-scroll">
-        Volver a Presentación Scroll
-      </button>
-    </div>
+    <div class="tour-top-hud">
+      <!-- Top Submode Switcher -->
+      <div class="tour-top-bar glass-panel hud-interactive" role="toolbar" aria-label="Modos de cámara del tour">
+        <button type="button" class="tour-submode-btn active" data-tour-submode="walk" aria-pressed="true">
+          1ª Persona (Caminar)
+        </button>
+        <button type="button" class="tour-submode-btn" data-tour-submode="dollhouse" aria-pressed="false">
+          Vista Dollhouse (Maqueta 3D)
+        </button>
+        <button type="button" class="tour-submode-btn" data-tour-submode="autotour" aria-pressed="false">
+          Tour Guiado Automático
+        </button>
+        <button type="button" class="tour-submode-btn" id="btn-back-to-scroll">
+          Volver a Presentación Scroll
+        </button>
+      </div>
 
-    <!-- Dollhouse Level Selector -->
-    <div id="dollhouse-level-controls" class="glass-panel hud-interactive hidden" role="group" aria-label="Niveles de maqueta Dollhouse">
-      <button type="button" class="level-btn active" data-dollhouse-level="no-roof">
-        Planta Sin Techo
-      </button>
-      <button type="button" class="level-btn" data-dollhouse-level="cutaway">
-        Planta Interior (Corte)
-      </button>
-      <button type="button" class="level-btn" data-dollhouse-level="roof">
-        Cubierta Completa
-      </button>
+      <!-- Dollhouse Level Selector -->
+      <div id="dollhouse-level-controls" class="glass-panel hud-interactive hidden" role="group" aria-label="Niveles de maqueta Dollhouse">
+        <button type="button" class="level-btn active" data-dollhouse-level="no-roof">
+          Planta Sin Techo
+        </button>
+        <button type="button" class="level-btn" data-dollhouse-level="cutaway">
+          Planta Interior (Corte)
+        </button>
+        <button type="button" class="level-btn" data-dollhouse-level="roof">
+          Cubierta Completa
+        </button>
+      </div>
     </div>
 
     <!-- Left Status & Keyboard/Touch Hints -->
