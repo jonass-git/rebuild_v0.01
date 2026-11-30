@@ -431,6 +431,7 @@ export function buildVillaPinar(scene, materials) {
     ceilingH = 3.4,
     axis = 'x',
     type = 'hinge',
+    slidingVariant = 'single',
     openSign = 1,
     hingeEnd = 'start',
     initialOpen = false,
@@ -442,14 +443,33 @@ export function buildVillaPinar(scene, materials) {
     architectureGroup.add(holder);
 
     const frameMat = type === 'sliding-glass' ? materials.matteBlackMetal : materials.woodWalnut;
-    addBox(holder, 0.07, height, 0.24, frameMat, -width * 0.5 - 0.03, height * 0.5, 0, true, true, false);
-    addBox(holder, 0.07, height, 0.24, frameMat, width * 0.5 + 0.03, height * 0.5, 0, true, true, false);
-    addBox(holder, width + 0.14, 0.07, 0.24, frameMat, 0, height + 0.035, 0, true, true, false);
+    const isSingleSliding = type === 'sliding-glass' && slidingVariant !== 'telescoping-3';
+    const isInteriorHinge = type === 'hinge' && id !== 'door-foyer-main';
+    const jambW = isInteriorHinge ? 0.045 : 0.07;
+    const leftJambX = isInteriorHinge ? -width * 0.5 + jambW * 0.5 : -width * 0.5 - 0.03;
+    const rightJambX = isInteriorHinge ? width * 0.5 - jambW * 0.5 : width * 0.5 + 0.03;
+    const topJambW = isInteriorHinge ? width : width + 0.14;
+    addBox(holder, jambW, height, 0.24, frameMat, leftJambX, height * 0.5, 0, true, true, false);
+    addBox(
+      holder,
+      jambW,
+      height,
+      isSingleSliding ? 0.14 : 0.24,
+      frameMat,
+      rightJambX,
+      height * 0.5,
+      isSingleSliding ? -0.05 : 0,
+      true,
+      true,
+      false
+    );
+    addBox(holder, topJambW, 0.07, 0.24, frameMat, 0, height + 0.035, 0, true, true, false);
 
     if (ceilingH > height + 0.07) {
       const lintelH = ceilingH - (height + 0.07);
-      const lintelW = axis === 'x' ? width + 0.14 : 0.22;
-      const lintelD = axis === 'x' ? 0.22 : width + 0.14;
+      const lintelSpan = isInteriorHinge ? width : width + 0.14;
+      const lintelW = axis === 'x' ? lintelSpan : 0.22;
+      const lintelD = axis === 'x' ? 0.22 : lintelSpan;
       addBox(
         upperWallGroup,
         lintelW,
@@ -466,30 +486,106 @@ export function buildVillaPinar(scene, materials) {
     }
 
     const pivot = new THREE.Group();
+    let subPivot = null;
     let leafMesh;
 
-    if (type === 'sliding-glass') {
-      pivot.position.set(0, 0, 0);
+    if (type === 'sliding-glass' && slidingVariant === 'telescoping-3') {
+      const leafW = 0.735;
+      const leafH = height - 0.02;
+      const leafCY = height * 0.5;
+      const barT = 0.05;
+      const buildTelescopingPanel = (parent, cx, cz) => {
+        const glass = addBox(
+          parent,
+          leafW - barT * 2,
+          leafH - barT * 2,
+          0.028,
+          materials.architecturalGlass,
+          cx,
+          leafCY,
+          cz,
+          false,
+          false,
+          false
+        );
+        addBox(parent, leafW, barT, barT, materials.matteBlackMetal, cx, height - 0.01 - barT * 0.5, cz, true, true, false);
+        addBox(parent, leafW, barT, barT, materials.matteBlackMetal, cx, 0.01 + barT * 0.5, cz, true, true, false);
+        addBox(parent, barT, leafH - barT * 2, barT, materials.matteBlackMetal, cx - leafW * 0.5 + barT * 0.5, leafCY, cz, true, true, false);
+        addBox(parent, barT, leafH - barT * 2, barT, materials.matteBlackMetal, cx + leafW * 0.5 - barT * 0.5, leafCY, cz, true, true, false);
+        return glass;
+      };
+
+      // Panel 0: Fixed West panel on Track 0 (inside holder)
+      buildTelescopingPanel(holder, -0.7275, -0.065);
+
+      // Panel 1: Middle telescoping leaf on Track 1 (inside pivot)
+      pivot.position.set(initialOpen ? -0.7275 : 0, 0, 0);
+      holder.add(pivot);
+      buildTelescopingPanel(pivot, 0, 0);
+
+      // Panel 2: East telescoping leaf on Track 2 (inside subPivot child of pivot)
+      subPivot = new THREE.Group();
+      subPivot.position.set(initialOpen ? -0.7275 : 0, 0, 0.065);
+      pivot.add(subPivot);
+      leafMesh = buildTelescopingPanel(subPivot, 0.7275, 0);
+      addBox(subPivot, 0.025, 0.36, 0.028, materials.matteBlackMetal, 0.7275 + leafW * 0.36, 1.08, 0.024, false, false, false);
+
+      // Static collider for the fixed/stacked West leaf so open-state walk collisions match the clear opening
+      colliders.push({
+        minX: x - width * 0.5,
+        maxX: x - width * 0.5 + 0.75,
+        minZ: z - 0.12,
+        maxZ: z + 0.12
+      });
+    } else if (type === 'sliding-glass') {
+      const leafW = width - 0.03;
+      const leafH = height - 0.02;
+      const leafCY = height * 0.5;
+      const barT = 0.05;
+      pivot.position.set(0, 0, 0.085);
       holder.add(pivot);
 
-      leafMesh = addBox(pivot, width, height, 0.04, materials.architecturalGlass, 0, height * 0.5, 0, false, false, false);
-      addBox(pivot, width, 0.06, 0.06, materials.matteBlackMetal, 0, height - 0.03, 0, true, true, false);
-      addBox(pivot, width, 0.06, 0.06, materials.matteBlackMetal, 0, 0.03, 0, true, true, false);
-      addBox(pivot, 0.06, height, 0.06, materials.matteBlackMetal, -width * 0.5 + 0.03, height * 0.5, 0, true, true, false);
-      addBox(pivot, 0.06, height, 0.06, materials.matteBlackMetal, width * 0.5 - 0.03, height * 0.5, 0, true, true, false);
-      addBox(pivot, 0.025, 0.36, 0.09, materials.matteBlackMetal, width * 0.42, 1.08, 0, false, false, false);
+      leafMesh = addBox(pivot, leafW - barT * 2, leafH - barT * 2, 0.03, materials.architecturalGlass, 0, leafCY, 0, false, false, false);
+      addBox(pivot, leafW, barT, barT, materials.matteBlackMetal, 0, height - 0.01 - barT * 0.5, 0, true, true, false);
+      addBox(pivot, leafW, barT, barT, materials.matteBlackMetal, 0, 0.01 + barT * 0.5, 0, true, true, false);
+      addBox(pivot, barT, leafH - barT * 2, barT, materials.matteBlackMetal, -leafW * 0.5 + barT * 0.5, leafCY, 0, true, true, false);
+      addBox(pivot, barT, leafH - barT * 2, barT, materials.matteBlackMetal, leafW * 0.5 - barT * 0.5, leafCY, 0, true, true, false);
+      addBox(pivot, 0.025, 0.36, 0.028, materials.matteBlackMetal, leafW * 0.40, 1.08, 0.024, false, false, false);
 
       if (initialOpen) {
         pivot.position.x = width * 0.9;
       }
     } else {
       const hingeSign = hingeEnd === 'end' ? 1 : -1;
-      pivot.position.set(hingeSign * width * 0.5, 0, 0);
+      const hingeGap = isInteriorHinge ? 0.012 : 0.015;
+      const leafW = isInteriorHinge ? width - jambW * 2 - hingeGap * 2 : width - 0.03;
+      const leafBottom = isInteriorHinge ? 0.025 : 0;
+      const leafTop = isInteriorHinge ? height - 0.012 : height - 0.01;
+      const leafH = leafTop - leafBottom;
+      const leafCY = (leafBottom + leafTop) * 0.5;
+      const hingeZ = hingeSign * openSign * 0.0275;
+      const pivotX = isInteriorHinge
+        ? hingeSign * (width * 0.5 - jambW - hingeGap)
+        : hingeSign * (width * 0.5 - 0.015);
+      pivot.position.set(pivotX, 0, hingeZ);
       holder.add(pivot);
 
       const doorUvOpts = mat === materials.woodFloor ? { uvMode: 'door' } : undefined;
-      leafMesh = addBox(pivot, width, height, 0.055, mat, -hingeSign * width * 0.5, height * 0.5, 0, true, true, false, doorUvOpts);
-      addBox(pivot, 0.13, 0.024, 0.14, materials.matteBlackMetal, -hingeSign * (width - 0.12), 1.02, 0, false, false, false);
+      leafMesh = addBox(
+        pivot,
+        leafW,
+        leafH,
+        0.055,
+        mat,
+        -hingeSign * leafW * 0.5,
+        leafCY,
+        -hingeZ,
+        true,
+        true,
+        false,
+        doorUvOpts
+      );
+      addBox(pivot, 0.13, 0.024, 0.14, materials.matteBlackMetal, -hingeSign * (leafW - 0.12), 1.02, -hingeZ, false, false, false);
 
       if (initialOpen) {
         pivot.rotation.y = openSign * Math.PI * 0.46;
@@ -510,11 +606,13 @@ export function buildVillaPinar(scene, materials) {
       id,
       name,
       type,
+      slidingVariant,
       x,
       z,
       axis,
       width,
       pivot,
+      subPivot,
       leafMesh,
       isOpen: initialOpen,
       collider: colliderBox,
@@ -523,11 +621,24 @@ export function buildVillaPinar(scene, materials) {
         this.isOpen = next;
         this.collider.disabled = next;
         if (this.type === 'sliding-glass') {
-          gsap.to(this.pivot.position, {
-            x: next ? this.width * 0.9 : 0,
-            duration: 0.75,
-            ease: 'power2.inOut'
-          });
+          if (this.slidingVariant === 'telescoping-3' && this.subPivot) {
+            gsap.to(this.pivot.position, {
+              x: next ? -0.7275 : 0,
+              duration: 0.75,
+              ease: 'power2.inOut'
+            });
+            gsap.to(this.subPivot.position, {
+              x: next ? -0.7275 : 0,
+              duration: 0.75,
+              ease: 'power2.inOut'
+            });
+          } else {
+            gsap.to(this.pivot.position, {
+              x: next ? this.width * 0.9 : 0,
+              duration: 0.75,
+              ease: 'power2.inOut'
+            });
+          }
         } else {
           gsap.to(this.pivot.rotation, {
             y: next ? openSign * Math.PI * 0.46 : 0,
@@ -652,17 +763,18 @@ export function buildVillaPinar(scene, materials) {
   // Step-back glass connector between Living Room (-3.9) and Dining (-3.2)
   buildGlassWall(-3.6, -3.9, -3.6, -3.2, 3.55, 1, true);
 
-  // Dining Room wide sliding glass door (z = -3.2, x: -3.6..-1.1, OPEN for walk & camera entry)
+  // Dining Room 3-panel telescoping sliding glass door (z = -3.2, x: -3.46..-1.24, OPEN for walk & camera entry)
   buildInteractiveDoor({
     id: 'door-patio-living',
     name: 'Corredera Salón — Terraza',
     x: -2.35,
     z: -3.2,
-    width: 2.3,
+    width: 2.22,
     height: 2.45,
     ceilingH: 3.65,
     axis: 'x',
     type: 'sliding-glass',
+    slidingVariant: 'telescoping-3',
     initialOpen: true
   });
   // Central structural cedar/steel column (-1.15..-0.75, z: -3.2)
@@ -676,16 +788,16 @@ export function buildVillaPinar(scene, materials) {
   buildInteractiveDoor({
     id: 'door-patio-master',
     name: 'Corredera Suite Principal — Piscina',
-    x: 4.02,
+    x: 3.825,
     z: -3.2,
-    width: 1.86,
+    width: 1.47,
     height: 2.42,
     ceilingH: 3.4,
     axis: 'x',
     type: 'sliding-glass',
     initialOpen: true
   });
-  buildGlassWall(5.05, -3.2, 6.2, -3.2, 3.35, 1, true);
+  buildGlassWall(4.67, -3.2, 6.2, -3.2, 3.35, 2, true);
   // Master Suite West glass corner overlooking pool/terrace (x = +2.8, z: -3.02..-1.3) + Day/Night step bulkhead
   buildGlassWall(2.8, -3.02, 2.8, -1.3, 3.35, 2, true);
   addBox(upperWallGroup, 0.22, 0.30, 1.72, materials.wallPlaster, 2.8, 3.50, -2.16, true, true, false);
@@ -741,9 +853,9 @@ export function buildVillaPinar(scene, materials) {
   buildInteractiveDoor({
     id: 'door-foyer-main',
     name: 'Puerta Principal Recibidor',
-    x: -2.26,
+    x: -2.185,
     z: 5.2,
-    width: 0.98,
+    width: 0.80,
     height: 2.4,
     ceilingH: 3.4,
     axis: 'x',
@@ -804,6 +916,7 @@ export function buildVillaPinar(scene, materials) {
     ceilingH: 3.4,
     axis: 'z',
     type: 'hinge',
+    openSign: -1,
     initialOpen: true,
     mat: materials.cabinetMatteDark
   });
@@ -821,7 +934,7 @@ export function buildVillaPinar(scene, materials) {
     name: 'Puerta Suite Principal',
     x: 2.8,
     z: 1.15,
-    width: 1.05,
+    width: 1.02,
     height: 2.38,
     ceilingH: 3.4,
     axis: 'z',
@@ -845,6 +958,7 @@ export function buildVillaPinar(scene, materials) {
     ceilingH: 3.4,
     axis: 'z',
     type: 'hinge',
+    openSign: -1,
     initialOpen: true,
     mat: materials.woodWalnut
   });
@@ -864,7 +978,7 @@ export function buildVillaPinar(scene, materials) {
     initialOpen: true,
     mat: materials.woodFloor
   });
-  buildWall(0.65, 1.8, 2.7, 1.8, 3.4, 0.2, materials.wallPlaster);
+  buildWall(0.65, 1.8, 2.68, 1.8, 3.4, 0.2, materials.wallPlaster);
   buildInteractiveDoor({
     id: 'door-bath-2',
     name: 'Puerta Baño Secundario',
@@ -875,10 +989,11 @@ export function buildVillaPinar(scene, materials) {
     ceilingH: 3.4,
     axis: 'x',
     type: 'hinge',
+    openSign: -1,
     initialOpen: false,
     mat: materials.woodFloor
   });
-  buildWall(3.6, 1.8, 5.1, 1.8, 3.4, 0.2, materials.wallPlaster);
+  buildWall(3.62, 1.8, 5.1, 1.8, 3.4, 0.2, materials.wallPlaster);
   buildInteractiveDoor({
     id: 'door-bedroom-3',
     name: 'Puerta Dormitorio 3',
@@ -889,6 +1004,7 @@ export function buildVillaPinar(scene, materials) {
     ceilingH: 3.4,
     axis: 'x',
     type: 'hinge',
+    openSign: -1,
     initialOpen: true,
     mat: materials.woodFloor
   });
@@ -903,15 +1019,29 @@ export function buildVillaPinar(scene, materials) {
   // 3. ROOFS, CEDAR SOFFITS, OAK BEAMS & 4-SIDED RECESSED LED COVES
   // ============================================================================
   // Main Day Pavilion High Roof (x: -8.4..+3.3, z: -5.1..+2.8)
-  addBox(roofGroup, 11.7, 0.26, 7.9, materials.roofFascia, -2.55, 3.78, -1.15, true, true, false);
-  // Warm Cedar Wood Soffit under overhang
-  addBox(roofGroup, 11.5, 0.04, 7.7, materials.woodBeam, -2.55, 3.64, -1.15, false, true, false);
+  addBox(roofGroup, 11.7, 0.26, 7.9, materials.roofFascia, -2.55, 3.785, -1.15, true, true, false);
+  // Warm Cedar Wood Soffit under overhang (trimmed at x = 2.80 to clear Night Wing roofFascia)
+  addBox(roofGroup, 11.1, 0.03, 7.7, materials.woodBeam, -2.75, 3.635, -1.15, false, true, false);
   // Interior White Ceiling Tray in Living/Dining/Kitchen (extended to x = 2.80)
-  addBox(roofGroup, 10.25, 0.06, 4.1, materials.ceilingWhite, -2.325, 3.62, -1.55, false, true, false);
+  addBox(roofGroup, 10.25, 0.028, 4.1, materials.ceilingWhite, -2.325, 3.604, -1.55, false, true, false);
 
-  // 6 Exposed Oak Ceiling Beams in Living & Dining Room
+  // 6 Exposed Oak Ceiling Beams in Living & Dining Room (trimmed inside z = -3.2 North transom)
   [-6.9, -5.45, -4.0, -2.55, -1.1, 0.35].forEach((bx) => {
-    addBox(roofGroup, 0.16, 0.22, 4.05, materials.woodBeam, bx, 3.51, -1.55, true, true, false);
+    const beamZMin = bx < -3.6 ? -3.575 : -3.14;
+    const beamZMax = 0.475;
+    addBox(
+      roofGroup,
+      0.16,
+      0.22,
+      beamZMax - beamZMin,
+      materials.woodBeam,
+      bx,
+      3.51,
+      (beamZMin + beamZMax) * 0.5,
+      true,
+      true,
+      false
+    );
   });
 
   // 4-Sided Warm Perimeter LED Cove Strips in Living/Dining/Kitchen
@@ -922,12 +1052,12 @@ export function buildVillaPinar(scene, materials) {
 
   // Night Wing & Suite Roof Pavilion (x: +2.82..+9.25, z: -4.2..+5.8)
   addBox(roofGroup, 6.43, 0.24, 10.0, materials.roofFascia, 6.035, 3.52, 0.8, true, true, false);
-  addBox(roofGroup, 6.33, 0.04, 9.8, materials.woodBeam, 5.985, 3.39, 0.8, false, true, false);
-  addBox(roofGroup, 5.7, 0.05, 8.3, materials.ceilingWhite, 5.7, 3.38, 0.9, false, true, false);
+  addBox(roofGroup, 6.33, 0.016, 9.8, materials.woodBeam, 5.985, 3.39, 0.8, false, true, false);
+  addBox(roofGroup, 5.7, 0.025, 8.3, materials.ceilingWhite, 5.7, 3.3675, 0.9, false, true, false);
 
   // Master Bedroom Coffered Ceiling Oak Beams & 4-Sided LED Cove
   [-2.4, -1.5, -0.6].forEach((bz) => {
-    addBox(roofGroup, 3.0, 0.14, 0.14, materials.woodBeam, 4.5, 3.32, bz, true, true, false);
+    addBox(roofGroup, 3.0, 0.135, 0.14, materials.woodBeam, 4.5, 3.2875, bz, true, true, false);
   });
   addBox(roofGroup, 3.0, 0.04, 0.07, materials.ledWarmStrip, 4.5, 3.35, -2.95, false, false, false);
   addBox(roofGroup, 3.0, 0.04, 0.07, materials.ledWarmStrip, 4.5, 3.35, 0.3, false, false, false);
@@ -938,11 +1068,11 @@ export function buildVillaPinar(scene, materials) {
   addBox(roofGroup, 5.6, 0.04, 0.06, materials.ledWarmStrip, 0.8, 3.35, 0.62, false, false, false);
   addBox(roofGroup, 5.6, 0.04, 0.06, materials.ledWarmStrip, 0.8, 3.35, 1.68, false, false, false);
 
-  // South Wing Roof (Office, Garage 5.0x6.2m, Foyer, Bedrooms 2-3)
-  addBox(roofGroup, 5.6, 0.24, 6.9, materials.roofFascia, -5.3, 3.52, 5.75, true, true, false);
-  addBox(roofGroup, 4.85, 0.06, 6.15, materials.garageCeiling, -5.25, 3.37, 5.75, false, true, false);
-  addBox(roofGroup, 6.2, 0.24, 3.9, materials.roofFascia, 0.2, 3.52, 3.5, true, true, false);
-  addBox(roofGroup, 5.8, 0.05, 3.4, materials.ceilingWhite, 0.2, 3.38, 3.5, false, true, false);
+  // South Wing Roof (Office, Garage 5.0x6.2m, Foyer, Bedrooms 2-3; trimmed cleanly to avoid coplanar overlaps)
+  addBox(roofGroup, 5.6, 0.24, 6.48, materials.roofFascia, -5.3, 3.52, 5.96, true, true, false);
+  addBox(roofGroup, 4.85, 0.055, 6.15, materials.garageCeiling, -5.25, 3.3675, 5.75, false, true, false);
+  addBox(roofGroup, 5.3, 0.24, 2.73, materials.roofFascia, 0.16, 3.52, 4.085, true, true, false);
+  addBox(roofGroup, 5.54, 0.025, 3.4, materials.ceilingWhite, 0.07, 3.3675, 3.5, false, true, false);
 
   // 5 Architectural Linear LED Ceiling Bars in the Garage (running North-South for dramatic perspective)
   [-7.05, -6.15, -5.25, -4.35, -3.45].forEach((gx) => {
@@ -954,7 +1084,7 @@ export function buildVillaPinar(scene, materials) {
   // ============================================================================
 
   // --- A. SALÓN Y COMEDOR PRINCIPAL ---
-  addBox(furnitureGroup, 3.85, 0.02, 3.2, materials.juteRug, -5.35, 0.01, -1.85, false, true, false);
+  addBox(furnitureGroup, 3.7, 0.02, 3.2, materials.juteRug, -5.425, 0.01, -1.85, false, true, false);
 
   // L-Shaped Cream Bouclé Sectional Sofa
   addRoundedBox(furnitureGroup, 0.98, 0.4, 2.55, 0.08, materials.boucleSofa, -4.25, 0.21, -1.75, true, true, true);
@@ -998,8 +1128,8 @@ export function buildVillaPinar(scene, materials) {
   addBox(furnitureGroup, 0.06, 1.9, 1.5, materials.abstractArt, -7.41, 1.85, -1.65, false, true, false, { preserveUV: true });
 
   // Floor Lamp & Pleated Curtains at Living Room North Glass
-  addCylinder(furnitureGroup, 0.02, 0.02, 1.65, 10, materials.matteBlackMetal, -3.72, 0.825, -3.45, true, false);
-  addCylinder(furnitureGroup, 0.2, 0.24, 0.32, 20, materials.ledWarmStrip, -3.72, 1.68, -3.45, false, false);
+  addCylinder(furnitureGroup, 0.02, 0.02, 1.65, 10, materials.matteBlackMetal, -3.92, 0.825, -3.48, true, false);
+  addCylinder(furnitureGroup, 0.2, 0.24, 0.32, 20, materials.ledWarmStrip, -3.92, 1.68, -3.48, false, false);
   buildPleatedCurtain(furnitureGroup, -6.28, 1.72, -3.72, 0.55, 3.4, 'x');
 
   // Solid Oak Dining Table with Twin Split Pedestal Bases & 8 Chairs
@@ -1140,7 +1270,7 @@ export function buildVillaPinar(scene, materials) {
   });
 
   // Woven Jute Rug, Minimalist Oak Desk, Articulated Cone Lamp & Cognac Leather Swivel Chair
-  addBox(furnitureGroup, 2.6, 0.02, 1.68, materials.juteRug, -5.65, 0.01, 1.48, false, true, false);
+  addBox(furnitureGroup, 2.4, 0.02, 1.56, materials.juteRug, -5.8, 0.01, 1.56, false, true, false);
   addRoundedBox(furnitureGroup, 0.8, 0.045, 1.64, 0.02, materials.woodFloor, -5.9, 0.74, 1.42, true, true, true, { uvMode: 'longAxis' });
   [[-6.24, 0.66], [-5.56, 0.66], [-6.24, 2.18], [-5.56, 2.18]].forEach(([lx, lz]) => {
     addBox(furnitureGroup, 0.045, 0.72, 0.045, materials.woodFloor, lx, 0.36, lz, true, true, false, { uvMode: 'longAxis' });
@@ -1217,26 +1347,26 @@ export function buildVillaPinar(scene, materials) {
   addCylinder(furnitureGroup, 0.18, 0.18, 0.44, 16, materials.woodBeam, 3.92, 0.22, -2.76, true, true);
 
   // Soft Pleated Curtains tucked at outer edges of Master Glass Corner
-  buildPleatedCurtain(furnitureGroup, 5.88, 1.65, -3.05, 0.56, 3.25, 'x');
+  buildPleatedCurtain(furnitureGroup, 6.02, 1.65, -3.01, 0.24, 3.25, 'x');
   buildPleatedCurtain(furnitureGroup, 2.95, 1.65, -1.58, 0.48, 3.25, 'z');
 
-  // Walk-In Closet (W.I.C.) illuminated in Walnut (x: +3.3..+6.0, z: +0.5..+1.78)
-  addBox(furnitureGroup, 2.35, 2.65, 0.52, materials.woodWalnut, 4.75, 1.325, 1.54, true, true, true);
-  addBox(furnitureGroup, 2.25, 0.03, 0.05, materials.ledWarmStrip, 4.75, 2.4, 1.35, false, false, false);
-  addBox(furnitureGroup, 2.25, 0.03, 0.05, materials.ledWarmStrip, 4.75, 1.25, 1.35, false, false, false);
-  addCylinder(furnitureGroup, 0.012, 0.012, 2.2, 8, materials.matteBlackMetal, 4.75, 2.24, 1.48, false, false);
+  // Walk-In Closet (W.I.C.) illuminated in Walnut (x: +3.62..+5.86, z: +1.18..+1.66, clearing South wall & doors)
+  addBox(furnitureGroup, 2.24, 2.65, 0.48, materials.woodWalnut, 4.74, 1.325, 1.42, true, true, true);
+  addBox(furnitureGroup, 2.14, 0.03, 0.05, materials.ledWarmStrip, 4.74, 2.4, 1.23, false, false, false);
+  addBox(furnitureGroup, 2.14, 0.03, 0.05, materials.ledWarmStrip, 4.74, 1.25, 1.23, false, false, false);
+  addCylinder(furnitureGroup, 0.012, 0.012, 2.1, 8, materials.matteBlackMetal, 4.74, 2.24, 1.36, false, false);
   furnitureGroup.children[furnitureGroup.children.length - 1].rotation.z = Math.PI * 0.5;
   for (let g = 0; g < 7; g++) {
     addRoundedBox(
       furnitureGroup,
       0.09,
       0.74,
-      0.38,
+      0.36,
       0.03,
       g % 2 === 0 ? materials.boucleSofa : materials.accentFabric,
-      3.85 + g * 0.28,
+      3.9 + g * 0.28,
       1.84,
-      1.48,
+      1.36,
       true,
       false,
       false
@@ -1244,33 +1374,33 @@ export function buildVillaPinar(scene, materials) {
   }
 
   // --- E. BAÑO SUITE PRINCIPAL (x: +6.2..+8.6, z: -3.2..+1.8) ---
-  // Sculpted Travertine Block Double Vanity with TWO RECESSED BASIN CAVITIES on West Concrete Wall (x = +6.55)
-  const vX = 6.55, vZ = -0.35, vW = 0.58, vL = 2.2;
-  // Build vanity top around two carved sink cutouts at z = -0.88 and z = +0.18
+  // Sculpted Travertine Block Double Vanity with TWO RECESSED BASIN CAVITIES on West Concrete Wall (x = +6.62)
+  const vX = 6.62, vZ = -0.57, vW = 0.58, vL = 2.2;
+  // Build vanity top around two carved sink cutouts at z = -1.10 and z = -0.04
   addBox(furnitureGroup, vW, 0.14, vL, materials.travertine, vX, 0.71, vZ, true, true, true); // Lower solid slab
   // Upper rim strips forming two recessed sink cavities
   addBox(furnitureGroup, 0.11, 0.14, vL, materials.travertine, vX - 0.235, 0.85, vZ, true, true, false);
   addBox(furnitureGroup, 0.11, 0.14, vL, materials.travertine, vX + 0.235, 0.85, vZ, true, true, false);
-  addBox(furnitureGroup, 0.36, 0.14, 0.32, materials.travertine, vX, 0.85, -1.29, true, true, false);
-  addBox(furnitureGroup, 0.36, 0.14, 0.42, materials.travertine, vX, 0.85, -0.35, true, true, false);
-  addBox(furnitureGroup, 0.36, 0.14, 0.32, materials.travertine, vX, 0.85, 0.59, true, true, false);
+  addBox(furnitureGroup, 0.36, 0.14, 0.32, materials.travertine, vX, 0.85, -1.51, true, true, false);
+  addBox(furnitureGroup, 0.36, 0.14, 0.42, materials.travertine, vX, 0.85, -0.57, true, true, false);
+  addBox(furnitureGroup, 0.36, 0.14, 0.32, materials.travertine, vX, 0.85, 0.37, true, true, false);
   // Dark drain plates inside both carved basins
-  addBox(furnitureGroup, 0.06, 0.01, 0.06, materials.matteBlackMetal, vX, 0.785, -0.88, false, false, false);
-  addBox(furnitureGroup, 0.06, 0.01, 0.06, materials.matteBlackMetal, vX, 0.785, 0.18, false, false, false);
+  addBox(furnitureGroup, 0.06, 0.01, 0.06, materials.matteBlackMetal, vX, 0.785, -1.1, false, false, false);
+  addBox(furnitureGroup, 0.06, 0.01, 0.06, materials.matteBlackMetal, vX, 0.785, -0.04, false, false, false);
 
   // Lower Walnut Towel Shelf + Folded Towels + Under-Vanity Warm LED
-  addBox(furnitureGroup, 0.52, 0.045, 2.15, materials.woodWalnut, 6.52, 0.34, vZ, true, true, false);
-  addBox(furnitureGroup, 0.05, 0.03, 2.08, materials.ledWarmStrip, 6.45, 0.61, vZ, false, false, false);
-  [-0.9, 0.15].forEach((tz) => {
-    addRoundedBox(furnitureGroup, 0.34, 0.08, 0.36, 0.025, materials.accentFabric, 6.54, 0.4, tz, true, true, false);
-    addRoundedBox(furnitureGroup, 0.34, 0.08, 0.36, 0.025, materials.boucleSofa, 6.54, 0.48, tz, true, true, false);
+  addBox(furnitureGroup, 0.52, 0.045, 2.15, materials.woodWalnut, 6.59, 0.34, vZ, true, true, false);
+  addBox(furnitureGroup, 0.05, 0.03, 2.08, materials.ledWarmStrip, 6.52, 0.61, vZ, false, false, false);
+  [-1.12, -0.07].forEach((tz) => {
+    addRoundedBox(furnitureGroup, 0.34, 0.08, 0.36, 0.025, materials.accentFabric, 6.61, 0.4, tz, true, true, false);
+    addRoundedBox(furnitureGroup, 0.34, 0.08, 0.36, 0.025, materials.boucleSofa, 6.61, 0.48, tz, true, true, false);
   });
 
   // Two Large Black-Framed Mirrors & Wall-Mounted Matte Black Faucets
-  [-0.88, 0.18].forEach((mz) => {
-    addBox(furnitureGroup, 0.035, 1.38, 0.84, materials.matteBlackMetal, 6.32, 1.76, mz, true, false, false);
-    addBox(furnitureGroup, 0.04, 1.32, 0.78, materials.mirrorSurface, 6.33, 1.76, mz, false, false, false);
-    addBox(furnitureGroup, 0.22, 0.028, 0.028, materials.matteBlackMetal, 6.42, 1.04, mz, true, false, false);
+  [-1.1, -0.04].forEach((mz) => {
+    addBox(furnitureGroup, 0.035, 1.38, 0.84, materials.matteBlackMetal, 6.35, 1.76, mz, true, false, false);
+    addBox(furnitureGroup, 0.04, 1.32, 0.78, materials.mirrorSurface, 6.36, 1.76, mz, false, false, false);
+    addBox(furnitureGroup, 0.22, 0.028, 0.028, materials.matteBlackMetal, 6.49, 1.04, mz, true, false, false);
   });
 
   // Sculpted Hollow Freestanding Oval Bathtub (LatheGeometry with inner cavity!)

@@ -821,7 +821,7 @@ function updateTourModeButtons(activeSubMode) {
   if (walkHelp) walkHelp.classList.toggle('hidden', activeSubMode !== 'walk');
 }
 
-function activateFirstPersonMode(spawnRoom = null) {
+function activateFirstPersonMode(spawnRoom = null, customSpawn = null) {
   appState.mode = 'walk';
   appState.autoTour.playing = false;
   gsap.killTweensOf(camera.position);
@@ -836,20 +836,27 @@ function activateFirstPersonMode(spawnRoom = null) {
     const dir = lookTarget.sub(appState.walk.position).normalize();
     appState.walk.yaw = Math.atan2(-dir.x, -dir.z);
     appState.walk.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.6, 0.6));
+  } else if (customSpawn) {
+    appState.walk.position.set(customSpawn.x, WORLD_CONFIG.eyeHeight, customSpawn.z);
+    checkAndResolveCollisions(appState.walk.position);
   } else {
     appState.walk.position.set(-2.35, WORLD_CONFIG.eyeHeight, -4.4);
     appState.walk.yaw = Math.PI;
     appState.walk.pitch = -0.02;
   }
 
-  gsap.to(camera.position, {
-    x: appState.walk.position.x,
-    y: appState.walk.position.y,
-    z: appState.walk.position.z,
-    duration: 0.72,
-    ease: 'power2.out',
-    overwrite: 'auto'
-  });
+  if (customSpawn?.immediate) {
+    camera.position.copy(appState.walk.position);
+  } else {
+    gsap.to(camera.position, {
+      x: appState.walk.position.x,
+      y: appState.walk.position.y,
+      z: appState.walk.position.z,
+      duration: 0.72,
+      ease: 'power2.out',
+      overwrite: 'auto'
+    });
+  }
   camera.fov = appState.isMobile ? WORLD_CONFIG.mobileFov : WORLD_CONFIG.defaultFov;
   camera.updateProjectionMatrix();
 }
@@ -1196,9 +1203,7 @@ if (minimapCanvas) {
     if (hitRoom) {
       teleportToRoom(hitRoom.id);
     } else {
-      activateFirstPersonMode();
-      appState.walk.position.set(wx, WORLD_CONFIG.eyeHeight, wz);
-      checkAndResolveCollisions(appState.walk.position);
+      activateFirstPersonMode(null, { x: wx, z: wz, immediate: true });
     }
   });
 }
@@ -1401,7 +1406,7 @@ function onPointerUp(e) {
     pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointerNDC, camera);
 
-    const doorMeshes = villa.interactiveDoors.map((d) => d.leafMesh).filter(Boolean);
+    const doorMeshes = villa.interactiveDoors.map((d) => d.pivot || d.leafMesh).filter(Boolean);
     const hits = raycaster.intersectObjects(doorMeshes, true);
     if (hits.length > 0 && hits[0].distance < 8.5) {
       const doorId = hits[0].object.userData.doorId;
@@ -1567,11 +1572,15 @@ function createVRController(index) {
 
   // Trigger toggles pointed interactive door (or nearest door within 2.4m)
   controller.addEventListener('selectstart', () => {
+    if (!renderer.xr.isPresenting) {
+      controller.updateMatrix();
+      controller.updateMatrixWorld(true);
+    }
     _vrTempMatrix.identity().extractRotation(controller.matrixWorld);
     _vrRaycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
     _vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(_vrTempMatrix);
 
-    const doorMeshes = villa.interactiveDoors.map((d) => d.leafMesh).filter(Boolean);
+    const doorMeshes = villa.interactiveDoors.map((d) => d.pivot || d.leafMesh).filter(Boolean);
     const hits = _vrRaycaster.intersectObjects(doorMeshes, true);
     if (hits.length > 0 && hits[0].distance < 6.5) {
       const door = villa.interactiveDoors.find((d) => d.id === hits[0].object.userData.doorId);
@@ -1581,7 +1590,9 @@ function createVRController(index) {
       }
     }
 
-    renderer.xr.getCamera().getWorldPosition(_vrHeadWorld);
+    const activeCamera = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
+    activeCamera.updateMatrixWorld(true);
+    activeCamera.getWorldPosition(_vrHeadWorld);
     let closestDoor = null;
     let minDist = 2.4;
     for (const door of villa.interactiveDoors) {
@@ -1730,6 +1741,7 @@ renderer.xr.addEventListener('sessionstart', () => {
 renderer.xr.addEventListener('sessionend', () => {
   const lastX = appState.walk.position.x;
   const lastZ = appState.walk.position.z;
+  const lastYaw = cameraRig.rotation.y;
 
   vrControllersGroup.visible = false;
   cameraRig.position.set(0, 0, 0);
@@ -1751,7 +1763,9 @@ renderer.xr.addEventListener('sessionend', () => {
       applyScrollCameraAtProgress(appState.smoothScrollProgress);
     } else if (prev.mode === 'walk') {
       appState.walk.position.set(lastX, WORLD_CONFIG.eyeHeight, lastZ);
+      appState.walk.yaw = lastYaw;
       camera.position.copy(appState.walk.position);
+      camera.quaternion.setFromEuler(new THREE.Euler(appState.walk.pitch, lastYaw, 0, 'YXZ'));
       camera.fov = prev.fov;
       camera.updateProjectionMatrix();
     } else if (prev.mode === 'dollhouse') {
