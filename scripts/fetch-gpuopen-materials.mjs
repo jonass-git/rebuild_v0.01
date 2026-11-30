@@ -96,12 +96,21 @@ export const CATALOG = [
   },
   {
     slug: 'lucia-black-marble',
-    keys: ['veinedMarbleWarmLuxury'],
+    keys: [],
     title: 'Lucia Black Marble',
     materialUuid: 'd40f2ae8-5528-433d-9274-f1af7e285d52',
     packageUuid: 'febbfd24-553c-4677-a57e-8dd6883da462',
     maxSize: 1024,
     milestone: 'M2'
+  },
+  {
+    slug: 'marble-variable-color',
+    keys: ['veinedMarbleWarmLuxury'],
+    title: 'Marble Variable Color',
+    materialUuid: '24f8a9c2-439e-4650-8256-d2ab22ea7a30',
+    packageUuid: '936fb969-53df-4621-8626-1b3bb793c9b1',
+    maxSize: 1024,
+    milestone: 'M4'
   },
   {
     slug: 'semper-marble-gold',

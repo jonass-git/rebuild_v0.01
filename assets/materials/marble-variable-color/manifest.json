@@ -3,10 +3,10 @@
   "keys": [
     "veinedMarbleWarmLuxury"
   ],
-  "slug": "lucia-black-marble",
-  "title": "Lucia Black Marble",
-  "materialUuid": "d40f2ae8-5528-433d-9274-f1af7e285d52",
-  "packageUuid": "febbfd24-553c-4677-a57e-8dd6883da462",
+  "slug": "marble-variable-color",
+  "title": "Marble Variable Color",
+  "materialUuid": "24f8a9c2-439e-4650-8256-d2ab22ea7a30",
+  "packageUuid": "936fb969-53df-4621-8626-1b3bb793c9b1",
   "packageLabel": "1k 8b",
   "license": "MIT Public Domain",
   "resolution": {
@@ -15,13 +15,13 @@
   },
   "maps": {
     "albedo": "albedo.webp",
-    "normal": "normal.webp",
+    "normal": null,
     "roughness": "roughness.webp",
     "metalness": null,
     "ao": null
   },
   "roughnessSource": {
-    "file": "textures/Lucia_Black_Marble_Mask.png",
+    "file": "textures/Marble_Variable_Color_roughness.png",
     "channel": 0,
     "channelName": "red",
     "calibratedInMap": true,
@@ -29,11 +29,11 @@
   },
   "roughnessRange": [
     0,
-    0.915
+    1
   ],
   "scalarMetalness": 0,
   "scalarBaseColor": null,
   "coat": 0,
   "coatRoughness": 0.1,
-  "fetchedAt": "2026-11-29T22:18:50.920Z"
+  "fetchedAt": "2026-11-30T16:05:24.479Z"
 }

@@ -78,6 +78,8 @@ export function loadPbrSet(slug, options = {}) {
         },
         undefined,
         (err) => {
+          sourceLoadWaiters.get(sourceKey)?.clear();
+          sourceLoadWaiters.delete(sourceKey);
           console.error(`[PBR] Failed to load texture: ${url}`, err);
           if (typeof onError === 'function') onError(url, err);
         }
@@ -276,11 +278,14 @@ function ensureMarbleCaches() {
     });
   }
   if (!paletteMapCache.darkMarble) {
-    paletteMapCache.darkMarble = loadPbrSet('lucia-black-marble', {
-      repeat: [1, 1],
-      anisotropy: 4,
-      maps: ['albedo', 'normal', 'roughness']
-    });
+    paletteMapCache.darkMarble = {
+      ...loadPbrSet('marble-variable-color', {
+        repeat: [1, 1],
+        anisotropy: 4,
+        maps: ['albedo', 'roughness']
+      }),
+      normalMap: paletteMapCache.lightMarble.normalMap
+    };
   }
   return paletteMapCache;
 }
