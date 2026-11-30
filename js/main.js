@@ -464,6 +464,29 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
   const targetGlow = new THREE.Color(preset.skySunGlow);
   const targetFog = new THREE.Color(preset.fogColor);
 
+  gsap.killTweensOf([
+    sunLight,
+    sunLight.position,
+    sunLight.color,
+    ambientLight,
+    ambientLight.color,
+    hemiLight,
+    hemiLight.color,
+    hemiLight.groundColor,
+    scene,
+    scene.fog,
+    scene.fog.color,
+    renderer,
+    skyMaterial.uniforms.uZenithColor.value,
+    skyMaterial.uniforms.uHorizonColor.value,
+    skyMaterial.uniforms.uSunGlowColor.value,
+    skyMaterial.uniforms.uNightFactor,
+    villa.poolWaterMaterial.uniforms.uNightGlow,
+    materials.ledWarmStrip
+  ]);
+  villa.practicalLights.forEach((p) => gsap.killTweensOf(p.light));
+  villa.poolLights.forEach((pl) => gsap.killTweensOf(pl));
+
   if (dur === 0) {
     sunLight.position.copy(targetSunPos);
     sunLight.color.copy(targetSunCol);
@@ -504,6 +527,7 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     z: targetSunPos.z,
     duration: dur,
     ease: 'power2.out',
+    overwrite: 'auto',
     onUpdate: () => {
       const d = sunLight.position.clone().normalize();
       skyMaterial.uniforms.uSunDir.value.copy(d);
@@ -511,30 +535,30 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     }
   });
 
-  gsap.to(sunLight.color, { r: targetSunCol.r, g: targetSunCol.g, b: targetSunCol.b, duration: dur });
-  gsap.to(sunLight, { intensity: preset.sunIntensity, duration: dur });
-  gsap.to(ambientLight.color, { r: targetAmbCol.r, g: targetAmbCol.g, b: targetAmbCol.b, duration: dur });
-  gsap.to(ambientLight, { intensity: preset.ambientIntensity, duration: dur });
-  gsap.to(hemiLight.color, { r: targetHemiSky.r, g: targetHemiSky.g, b: targetHemiSky.b, duration: dur });
-  gsap.to(hemiLight.groundColor, { r: targetHemiGround.r, g: targetHemiGround.g, b: targetHemiGround.b, duration: dur });
-  gsap.to(hemiLight, { intensity: preset.hemiIntensity, duration: dur });
-  gsap.to(scene.fog.color, { r: targetFog.r, g: targetFog.g, b: targetFog.b, duration: dur });
-  gsap.to(scene.fog, { density: preset.fogDensity, duration: dur });
-  gsap.to(renderer, { toneMappingExposure: preset.exposure, duration: dur });
-  gsap.to(scene, { environmentIntensity: preset.envIntensity ?? 0.48, duration: dur });
+  gsap.to(sunLight.color, { r: targetSunCol.r, g: targetSunCol.g, b: targetSunCol.b, duration: dur, overwrite: 'auto' });
+  gsap.to(sunLight, { intensity: preset.sunIntensity, duration: dur, overwrite: 'auto' });
+  gsap.to(ambientLight.color, { r: targetAmbCol.r, g: targetAmbCol.g, b: targetAmbCol.b, duration: dur, overwrite: 'auto' });
+  gsap.to(ambientLight, { intensity: preset.ambientIntensity, duration: dur, overwrite: 'auto' });
+  gsap.to(hemiLight.color, { r: targetHemiSky.r, g: targetHemiSky.g, b: targetHemiSky.b, duration: dur, overwrite: 'auto' });
+  gsap.to(hemiLight.groundColor, { r: targetHemiGround.r, g: targetHemiGround.g, b: targetHemiGround.b, duration: dur, overwrite: 'auto' });
+  gsap.to(hemiLight, { intensity: preset.hemiIntensity, duration: dur, overwrite: 'auto' });
+  gsap.to(scene.fog.color, { r: targetFog.r, g: targetFog.g, b: targetFog.b, duration: dur, overwrite: 'auto' });
+  gsap.to(scene.fog, { density: preset.fogDensity, duration: dur, overwrite: 'auto' });
+  gsap.to(renderer, { toneMappingExposure: preset.exposure, duration: dur, overwrite: 'auto' });
+  gsap.to(scene, { environmentIntensity: preset.envIntensity ?? 0.48, duration: dur, overwrite: 'auto' });
 
-  gsap.to(skyMaterial.uniforms.uZenithColor.value, { r: targetZenith.r, g: targetZenith.g, b: targetZenith.b, duration: dur });
-  gsap.to(skyMaterial.uniforms.uHorizonColor.value, { r: targetHorizon.r, g: targetHorizon.g, b: targetHorizon.b, duration: dur });
-  gsap.to(skyMaterial.uniforms.uSunGlowColor.value, { r: targetGlow.r, g: targetGlow.g, b: targetGlow.b, duration: dur });
-  gsap.to(skyMaterial.uniforms.uNightFactor, { value: preset.nightFactor, duration: dur });
-  gsap.to(villa.poolWaterMaterial.uniforms.uNightGlow, { value: preset.poolLightIntensity, duration: dur });
+  gsap.to(skyMaterial.uniforms.uZenithColor.value, { r: targetZenith.r, g: targetZenith.g, b: targetZenith.b, duration: dur, overwrite: 'auto' });
+  gsap.to(skyMaterial.uniforms.uHorizonColor.value, { r: targetHorizon.r, g: targetHorizon.g, b: targetHorizon.b, duration: dur, overwrite: 'auto' });
+  gsap.to(skyMaterial.uniforms.uSunGlowColor.value, { r: targetGlow.r, g: targetGlow.g, b: targetGlow.b, duration: dur, overwrite: 'auto' });
+  gsap.to(skyMaterial.uniforms.uNightFactor, { value: preset.nightFactor, duration: dur, overwrite: 'auto' });
+  gsap.to(villa.poolWaterMaterial.uniforms.uNightGlow, { value: preset.poolLightIntensity, duration: dur, overwrite: 'auto' });
 
-  gsap.to(materials.ledWarmStrip, { emissiveIntensity: preset.coveEmissive, duration: dur });
+  gsap.to(materials.ledWarmStrip, { emissiveIntensity: preset.coveEmissive, duration: dur, overwrite: 'auto' });
   villa.practicalLights.forEach((p) => {
-    gsap.to(p.light, { intensity: p.baseIntensity * preset.interiorLights, duration: dur });
+    gsap.to(p.light, { intensity: p.baseIntensity * preset.interiorLights, duration: dur, overwrite: 'auto' });
   });
   villa.poolLights.forEach((pl) => {
-    gsap.to(pl, { intensity: preset.poolLightIntensity, duration: dur });
+    gsap.to(pl, { intensity: preset.poolLightIntensity, duration: dur, overwrite: 'auto' });
   });
 }
 
@@ -756,6 +780,8 @@ export function exitInteractiveTour() {
   if (document.pointerLockElement === canvas) {
     document.exitPointerLock?.();
   }
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(orbitControls.target);
   orbitControls.enabled = false;
   appState.autoTour.playing = false;
   villa.setDollhouseLevel('roof');
@@ -798,6 +824,8 @@ function updateTourModeButtons(activeSubMode) {
 function activateFirstPersonMode(spawnRoom = null) {
   appState.mode = 'walk';
   appState.autoTour.playing = false;
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(orbitControls.target);
   orbitControls.enabled = false;
   villa.setDollhouseLevel('roof');
   updateTourModeButtons('walk');
@@ -819,7 +847,8 @@ function activateFirstPersonMode(spawnRoom = null) {
     y: appState.walk.position.y,
     z: appState.walk.position.z,
     duration: 0.72,
-    ease: 'power2.out'
+    ease: 'power2.out',
+    overwrite: 'auto'
   });
   camera.fov = appState.isMobile ? WORLD_CONFIG.mobileFov : WORLD_CONFIG.defaultFov;
   camera.updateProjectionMatrix();
@@ -829,6 +858,8 @@ function activateDollhouseMode() {
   if (document.pointerLockElement === canvas) {
     document.exitPointerLock?.();
   }
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(orbitControls.target);
   appState.mode = 'dollhouse';
   appState.autoTour.playing = false;
   updateTourModeButtons('dollhouse');
@@ -844,6 +875,7 @@ function activateDollhouseMode() {
     z: -11.8,
     duration: 0.85,
     ease: 'power3.out',
+    overwrite: 'auto',
     onUpdate: () => camera.lookAt(orbitControls.target),
     onComplete: () => {
       orbitControls.enabled = true;
@@ -854,7 +886,8 @@ function activateDollhouseMode() {
     y: 0.5,
     z: 0.8,
     duration: 0.85,
-    ease: 'power3.out'
+    ease: 'power3.out',
+    overwrite: 'auto'
   });
 }
 
@@ -882,6 +915,8 @@ function activateAutoTourMode() {
   if (document.pointerLockElement === canvas) {
     document.exitPointerLock?.();
   }
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(orbitControls.target);
   orbitControls.enabled = false;
   villa.setDollhouseLevel('roof');
   appState.mode = 'autotour';
@@ -1199,7 +1234,8 @@ document.querySelectorAll('[data-scroll-to]').forEach((btn) => {
       gsap.to(window, {
         scrollTo: { y: targetY },
         duration: appState.reducedMotion ? 0 : 1.0,
-        ease: 'power3.inOut'
+        ease: 'power3.inOut',
+        overwrite: 'auto'
       });
     }
   });

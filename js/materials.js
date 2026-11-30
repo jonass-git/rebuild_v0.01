@@ -72,7 +72,9 @@ export function loadPbrSet(slug, options = {}) {
             for (const clone of pending) {
               clone.needsUpdate = true;
             }
+            pending.clear();
           }
+          sourceLoadWaiters.delete(sourceKey);
         },
         undefined,
         (err) => {
@@ -96,7 +98,11 @@ export function loadPbrSet(slug, options = {}) {
       tex.colorSpace = baseTex.colorSpace;
       tex.anisotropy = cappedAnisotropy;
       tex.flipY = flipY;
-      sourceLoadWaiters.get(sourceKey)?.add(tex);
+      if (baseTex.image) {
+        tex.needsUpdate = true;
+      } else {
+        sourceLoadWaiters.get(sourceKey)?.add(tex);
+      }
     }
 
     tex.repeat.set(rx, ry);
