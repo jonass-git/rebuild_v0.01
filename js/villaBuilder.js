@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import gsap from 'gsap';
 import { createPoolWaterMaterial } from './materials.js';
 
@@ -32,12 +33,269 @@ export function buildVillaPinar(scene, materials) {
   const colliders = [];
   const interactiveDoors = [];
   const aoExcludeMeshes = [];
+  const curtainSpecs = [];
+  const instancedExcludes = new Set();
 
   root.add(architectureGroup, roofGroup, upperWallGroup, furnitureGroup, exteriorGroup);
   scene.add(root);
 
-  function addBox(parent, w, h, d, mat, x, y, z, cast = true, receive = true, addCollider = false) {
-    const geo = new THREE.BoxGeometry(w, h, d);
+  function ensureUv1(geo) {
+    if (geo?.attributes?.uv && !geo.attributes.uv1) {
+      geo.setAttribute('uv1', geo.attributes.uv);
+    }
+    return geo;
+  }
+
+  function applyBoxUVs(geo, w, h, d, wx, wy, wz, mat, opts = {}) {
+    if (!geo?.attributes?.uv || opts.preserveUV) {
+      return ensureUv1(geo);
+    }
+
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    if (!pos || !norm || !uv) return ensureUv1(geo);
+
+    const uvMode = opts.uvMode || 'auto';
+
+    // Determine projection profile
+    const isBoardConcrete = mat === materials.boardConcrete;
+    const isWoodFloor = mat === materials.woodFloor;
+    const isWoodBeam = mat === materials.woodBeam;
+    const isWoodCladding = mat === materials.woodCladding;
+    const isWoodWalnut = mat === materials.woodWalnut;
+    const isTravertine = mat === materials.travertine;
+    const isMarble = mat === materials.veinedMarble;
+    const isPlaster = mat === materials.wallPlaster || mat === materials.limewashWall;
+    const isConcrete = mat === materials.polishedConcrete || mat === materials.garageCeiling;
+    const isPoolTile = mat === materials.poolTile;
+    const isCeilingOrFascia = mat === materials.ceilingWhite || mat === materials.roofFascia;
+    const isMetal = mat === materials.matteBlackMetal || mat === materials.cabinetMatteDark;
+    const isBoucle = mat === materials.boucleSofa;
+    const isAccent = mat === materials.accentFabric;
+    const isJute = mat === materials.juteRug;
+    const isLeather = mat === materials.cognacLeather;
+    const isCar = mat === materials.carStealthBlack || mat === materials.carMetallicSilver;
+    const isFoliage = mat === materials.pineNeedles || mat === materials.pineShrubLight;
+
+    if (isFoliage) {
+      return ensureUv1(geo);
+    }
+
+    const useWorldSpace =
+      isBoardConcrete ||
+      (isWoodFloor && uvMode !== 'door' && uvMode !== 'longAxis') ||
+      isWoodCladding ||
+      (isTravertine && uvMode !== 'local') ||
+      isMarble ||
+      isPlaster ||
+      isConcrete ||
+      isPoolTile ||
+      isCeilingOrFascia;
+
+    const ox = useWorldSpace ? wx : 0;
+    const oy = useWorldSpace ? wy : 0;
+    const oz = useWorldSpace ? wz : 0;
+
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i) + ox;
+      const py = pos.getY(i) + oy;
+      const pz = pos.getZ(i) + oz;
+      const ax = Math.abs(norm.getX(i));
+      const ay = Math.abs(norm.getY(i));
+      const az = Math.abs(norm.getZ(i));
+
+      const isTopBottom = ay >= ax && ay >= az;
+      const isXFace = !isTopBottom && ax >= az;
+      const horiz = isXFace ? pz : px;
+
+      let u = 0;
+      let v = 0;
+
+      if (isBoardConcrete) {
+        // Rotate 90 deg so vertical concrete-planks texture renders horizontally
+        if (isTopBottom) {
+          u = pz * 0.85;
+          v = px * 0.40;
+        } else {
+          u = py * 0.85;
+          v = horiz * 0.40;
+        }
+      } else if (isWoodFloor) {
+        if (uvMode === 'door') {
+          if (isTopBottom) {
+            u = px * 0.45;
+            v = pz * 0.55;
+          } else {
+            u = py * 0.45;
+            v = horiz * 0.55;
+          }
+        } else if (uvMode === 'longAxis') {
+          if (isTopBottom) {
+            if (d > w) {
+              u = pz * 0.45;
+              v = px * 0.55;
+            } else {
+              u = px * 0.45;
+              v = pz * 0.55;
+            }
+          } else if (h > Math.max(w, d)) {
+            u = py * 0.45;
+            v = horiz * 0.55;
+          } else {
+            u = horiz * 0.45;
+            v = py * 0.55;
+          }
+        } else {
+          if (isTopBottom) {
+            u = px * 0.45;
+            v = pz * 0.55;
+          } else {
+            u = horiz * 0.45;
+            v = py * 0.55;
+          }
+        }
+      } else if (isWoodBeam) {
+        if (isTopBottom) {
+          if (d > w) {
+            u = pz * 0.45;
+            v = px * 0.55;
+          } else {
+            u = px * 0.45;
+            v = pz * 0.55;
+          }
+        } else if (h > Math.max(w, d)) {
+          u = py * 0.45;
+          v = horiz * 0.55;
+        } else {
+          u = horiz * 0.45;
+          v = py * 0.55;
+        }
+      } else if (isWoodCladding) {
+        if (isTopBottom) {
+          u = px * 0.65;
+          v = pz * 0.45;
+        } else {
+          u = horiz * 0.65;
+          v = py * 0.45;
+        }
+      } else if (isWoodWalnut) {
+        if (isTopBottom) {
+          if (d > w) {
+            u = px * 0.55;
+            v = pz * 0.45;
+          } else {
+            u = pz * 0.55;
+            v = px * 0.45;
+          }
+        } else {
+          u = horiz * 0.55;
+          v = py * 0.45;
+        }
+      } else if (isTravertine) {
+        if (isTopBottom) {
+          u = px * 0.55;
+          v = pz * 0.55;
+        } else {
+          u = horiz * 0.55;
+          v = py * 0.55;
+        }
+      } else if (isMarble || isPlaster) {
+        if (isTopBottom) {
+          u = px * 0.45;
+          v = pz * 0.45;
+        } else {
+          u = horiz * 0.45;
+          v = py * 0.45;
+        }
+      } else if (isConcrete) {
+        if (isTopBottom) {
+          u = px * 0.40;
+          v = pz * 0.40;
+        } else {
+          u = horiz * 0.40;
+          v = py * 0.40;
+        }
+      } else if (isPoolTile) {
+        if (isTopBottom) {
+          u = px * 0.90;
+          v = pz * 0.90;
+        } else {
+          u = horiz * 0.90;
+          v = py * 0.90;
+        }
+      } else if (isCeilingOrFascia) {
+        if (isTopBottom) {
+          u = px * 0.60;
+          v = pz * 0.60;
+        } else {
+          u = horiz * 0.60;
+          v = py * 0.60;
+        }
+      } else {
+        const scale = isBoucle
+          ? 4.0
+          : isAccent
+          ? 3.5
+          : isJute
+          ? 3.0
+          : isLeather
+          ? 2.0
+          : isMetal || isCar
+          ? 1.0
+          : 1.0;
+        if (isTopBottom) {
+          u = px * scale;
+          v = pz * scale;
+        } else {
+          u = horiz * scale;
+          v = py * scale;
+        }
+      }
+
+      uv.setXY(i, u, v);
+    }
+
+    uv.needsUpdate = true;
+    return ensureUv1(geo);
+  }
+
+  function applyCylinderUVs(geo, rt, rb, h, mat) {
+    const uv = geo?.attributes?.uv;
+    if (!uv) return ensureUv1(geo);
+
+    const avgR = Math.max(0.01, (rt + rb) * 0.5);
+    const circ = 2 * Math.PI * avgR;
+
+    if (mat === materials.woodBeam) {
+      // Align pale-oak grain (along U) with vertical cylinder height
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        uv.setXY(i, v * h * 0.45, u * circ * 0.55);
+      }
+      uv.needsUpdate = true;
+    } else if (mat === materials.travertine) {
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * circ * 0.55, uv.getY(i) * h * 0.55);
+      }
+      uv.needsUpdate = true;
+    } else if (mat === materials.sheerCurtain) {
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * circ * 2.5, uv.getY(i) * h * 2.5);
+      }
+      uv.needsUpdate = true;
+    } else if (mat === materials.matteBlackMetal || mat === materials.carMetallicSilver) {
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * circ, uv.getY(i) * h);
+      }
+      uv.needsUpdate = true;
+    }
+    return ensureUv1(geo);
+  }
+
+  function addBox(parent, w, h, d, mat, x, y, z, cast = true, receive = true, addCollider = false, uvOpts = undefined) {
+    const geo = applyBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, x, y, z, mat, uvOpts);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = cast;
@@ -58,8 +316,8 @@ export function buildVillaPinar(scene, materials) {
     return mesh;
   }
 
-  function addRoundedBox(parent, w, h, d, r, mat, x, y, z, cast = true, receive = true, addCollider = false) {
-    const geo = new RoundedBoxGeometry(w, h, d, 3, r);
+  function addRoundedBox(parent, w, h, d, r, mat, x, y, z, cast = true, receive = true, addCollider = false, uvOpts = undefined) {
+    const geo = applyBoxUVs(new RoundedBoxGeometry(w, h, d, 3, r), w, h, d, x, y, z, mat, uvOpts);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = cast;
@@ -78,7 +336,7 @@ export function buildVillaPinar(scene, materials) {
   }
 
   function addCylinder(parent, rt, rb, h, seg, mat, x, y, z, cast = true, receive = true) {
-    const geo = new THREE.CylinderGeometry(rt, rb, h, seg);
+    const geo = applyCylinderUVs(new THREE.CylinderGeometry(rt, rb, h, seg), rt, rb, h, mat);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = cast;
@@ -88,25 +346,10 @@ export function buildVillaPinar(scene, materials) {
   }
 
   /**
-   * Pleated Translucent Linen Curtain helper (never blocks window corners)
+   * Pleated Translucent Linen Curtain helper (batched later into 1 InstancedMesh)
    */
   function buildPleatedCurtain(parent, x, y, z, width, height, axis = 'x') {
-    const group = new THREE.Group();
-    group.position.set(x, y, z);
-    if (axis === 'z') group.rotation.y = Math.PI * 0.5;
-    parent.add(group);
-
-    const folds = 9;
-    const foldW = width / folds;
-    const foldGeo = new THREE.CylinderGeometry(foldW * 0.65, foldW * 0.72, height, 8);
-    for (let i = 0; i < folds; i++) {
-      const fx = -width * 0.5 + (i + 0.5) * foldW;
-      const fz = (i % 2 === 0 ? 1 : -1) * 0.024;
-      const m = new THREE.Mesh(foldGeo, materials.sheerCurtain);
-      m.position.set(fx, 0, fz);
-      aoExcludeMeshes.push(m);
-      group.add(m);
-    }
+    curtainSpecs.push({ parent, x, y, z, width, height, axis });
   }
 
   /**
@@ -244,7 +487,8 @@ export function buildVillaPinar(scene, materials) {
       pivot.position.set(hingeSign * width * 0.5, 0, 0);
       holder.add(pivot);
 
-      leafMesh = addBox(pivot, width, height, 0.055, mat, -hingeSign * width * 0.5, height * 0.5, 0, true, true, false);
+      const doorUvOpts = mat === materials.woodFloor ? { uvMode: 'door' } : undefined;
+      leafMesh = addBox(pivot, width, height, 0.055, mat, -hingeSign * width * 0.5, height * 0.5, 0, true, true, false, doorUvOpts);
       addBox(pivot, 0.13, 0.024, 0.14, materials.matteBlackMetal, -hingeSign * (width - 0.12), 1.02, 0, false, false, false);
 
       if (initialOpen) {
@@ -312,8 +556,8 @@ export function buildVillaPinar(scene, materials) {
   addBox(architectureGroup, 4.0, 0.16, 4.5, materials.woodFloor, -5.6, -0.08, -1.65, false, true, false);
   // Dining, Kitchen, Office, Corridor, Master Bedroom, WIC, Bedrooms 2 & 3
   addBox(architectureGroup, 12.2, 0.16, 8.4, materials.woodFloor, 2.5, -0.08, 1.0, false, true, false);
-  // Office floor extension West (-7.6..-3.2, z: 0.6..2.65)
-  addBox(architectureGroup, 4.4, 0.16, 2.05, materials.woodFloor, -5.4, -0.08, 1.625, false, true, false);
+  // Office floor extension West (-7.6..-3.6, z: 0.6..2.65)
+  addBox(architectureGroup, 4.0, 0.16, 2.05, materials.woodFloor, -5.6, -0.08, 1.625, false, true, false);
 
   // Master Bathroom limestone/travertine floor (x: 6.2..8.6, z: -3.2..1.8)
   addBox(architectureGroup, 2.4, 0.17, 5.0, materials.travertine, 7.4, -0.075, -0.7, false, true, false);
@@ -341,8 +585,8 @@ export function buildVillaPinar(scene, materials) {
   addBox(exteriorGroup, 7.4, 0.16, 0.8, materials.travertine, 4.9, -0.08, -9.2, false, true, false);
   // East-of-Pool strip (x: 7.8..8.6, z: -8.8..-5.3)
   addBox(exteriorGroup, 0.8, 0.16, 3.5, materials.travertine, 8.2, -0.08, -7.05, false, true, false);
-  // Small North-West porch transition strip (x: -7.6..-5.8, z: -4.4..-3.9)
-  addBox(exteriorGroup, 2.2, 0.12, 1.0, materials.travertine, -6.5, -0.09, -4.3, false, true, false);
+  // Small North-West porch transition strip (x: -7.6..-5.8, z: -4.8..-3.9)
+  addBox(exteriorGroup, 1.8, 0.12, 0.9, materials.travertine, -6.7, -0.09, -4.35, false, true, false);
 
   // 3D Recessed Swimming Pool Basin
   addBox(exteriorGroup, poolW, 0.14, poolD, materials.poolTile, poolCX, -poolDepth, poolCZ, false, true, false);
@@ -372,12 +616,12 @@ export function buildVillaPinar(scene, materials) {
   // Travertine Pool Coping Border
   addBox(exteriorGroup, poolW + 0.38, 0.04, 0.22, materials.ceramicWhite, poolCX, 0.02, poolMinZ - 0.05, false, true, false);
   addBox(exteriorGroup, poolW + 0.38, 0.04, 0.22, materials.ceramicWhite, poolCX, 0.02, poolMaxZ + 0.05, false, true, false);
-  addBox(exteriorGroup, 0.22, 0.04, poolD + 0.38, materials.ceramicWhite, poolMinX - 0.05, 0.02, poolCZ, false, true, false);
-  addBox(exteriorGroup, 0.22, 0.04, poolD + 0.38, materials.ceramicWhite, poolMaxX + 0.05, 0.02, poolCZ, false, true, false);
+  addBox(exteriorGroup, 0.22, 0.04, poolD - 0.12, materials.ceramicWhite, poolMinX - 0.05, 0.02, poolCZ, false, true, false);
+  addBox(exteriorGroup, 0.22, 0.04, poolD - 0.12, materials.ceramicWhite, poolMaxX + 0.05, 0.02, poolCZ, false, true, false);
 
   // Animated GLSL Pool Water Surface
   const poolWaterMaterial = createPoolWaterMaterial();
-  const waterGeo = new THREE.PlaneGeometry(poolW - 0.1, poolD - 0.1, 64, 36);
+  const waterGeo = ensureUv1(new THREE.PlaneGeometry(poolW - 0.1, poolD - 0.1, 64, 36));
   waterGeo.rotateX(-Math.PI * 0.5);
   const poolWaterMesh = new THREE.Mesh(waterGeo, poolWaterMaterial);
   poolWaterMesh.position.set(poolCX, -0.07, poolCZ);
@@ -402,8 +646,8 @@ export function buildVillaPinar(scene, materials) {
   // 2. ARCHITECTURAL WALLS, WINDOWS & INTERACTIVE DOORS
   // ============================================================================
   // --- North Facade (overlooking Terrace & Pool) ---
-  // Protruding Living Room corner (z = -3.9, x: -7.6..-3.6)
-  buildWall(-7.6, -3.9, -6.55, -3.9, 3.65, 0.28, materials.boardConcrete);
+  // Protruding Living Room corner (z = -3.9, x: -7.46..-3.6)
+  buildWall(-7.46, -3.9, -6.55, -3.9, 3.65, 0.28, materials.boardConcrete);
   buildGlassWall(-6.55, -3.9, -3.6, -3.9, 3.55, 3, true);
   // Step-back glass connector between Living Room (-3.9) and Dining (-3.2)
   buildGlassWall(-3.6, -3.9, -3.6, -3.2, 3.55, 1, true);
@@ -432,18 +676,19 @@ export function buildVillaPinar(scene, materials) {
   buildInteractiveDoor({
     id: 'door-patio-master',
     name: 'Corredera Suite Principal — Piscina',
-    x: 4.05,
+    x: 4.02,
     z: -3.2,
-    width: 1.85,
+    width: 1.86,
     height: 2.42,
     ceilingH: 3.4,
     axis: 'x',
     type: 'sliding-glass',
     initialOpen: true
   });
-  buildGlassWall(5.0, -3.2, 6.2, -3.2, 3.35, 1, true);
-  // Master Suite West glass corner overlooking pool/terrace (x = +2.8, z: -3.2..-1.3)
-  buildGlassWall(2.8, -3.2, 2.8, -1.3, 3.35, 2, true);
+  buildGlassWall(5.05, -3.2, 6.2, -3.2, 3.35, 1, true);
+  // Master Suite West glass corner overlooking pool/terrace (x = +2.8, z: -3.02..-1.3) + Day/Night step bulkhead
+  buildGlassWall(2.8, -3.02, 2.8, -1.3, 3.35, 2, true);
+  addBox(upperWallGroup, 0.22, 0.30, 1.72, materials.wallPlaster, 2.8, 3.50, -2.16, true, true, false);
 
   // Master Bathroom North glass wall (+6.2..+8.6, z = -3.2)
   buildGlassWall(6.2, -3.2, 8.6, -3.2, 3.35, 2, false);
@@ -455,10 +700,14 @@ export function buildVillaPinar(scene, materials) {
   buildGlassWall(-7.6, 0.6, -7.6, 2.65, 3.35, 2, false);
   // Garage West board-formed concrete wall (+2.65..+8.85) with high horizontal ribbon window (z: 4.0..6.2)
   buildWall(-7.7, 2.65, -7.7, 4.0, 3.4, 0.28, materials.boardConcrete);
-  // Below & above garage high window (z: 4.0..6.2)
+  // Below & above garage high window (z: 4.0..6.2) + perimeter aluminum frame
   addBox(architectureGroup, 0.28, 2.15, 2.2, materials.boardConcrete, -7.7, 1.075, 5.1, true, true, true);
   addBox(upperWallGroup, 0.28, 0.65, 2.2, materials.boardConcrete, -7.7, 3.075, 5.1, true, true, false);
   addBox(architectureGroup, 0.08, 0.6, 2.2, materials.architecturalGlass, -7.7, 2.45, 5.1, false, false, false);
+  addBox(upperWallGroup, 0.12, 0.04, 2.2, materials.matteBlackMetal, -7.7, 2.735, 5.1, true, true, false);
+  addBox(architectureGroup, 0.12, 0.04, 2.2, materials.matteBlackMetal, -7.7, 2.165, 5.1, true, true, false);
+  addBox(upperWallGroup, 0.12, 0.60, 0.04, materials.matteBlackMetal, -7.7, 2.45, 4.02, true, true, false);
+  addBox(upperWallGroup, 0.12, 0.60, 0.04, materials.matteBlackMetal, -7.7, 2.45, 6.18, true, true, false);
   buildWall(-7.7, 6.2, -7.7, 8.85, 3.4, 0.28, materials.boardConcrete);
 
   // --- East Exterior Facade (x = +8.6) ---
@@ -492,9 +741,9 @@ export function buildVillaPinar(scene, materials) {
   buildInteractiveDoor({
     id: 'door-foyer-main',
     name: 'Puerta Principal Recibidor',
-    x: -2.25,
+    x: -2.26,
     z: 5.2,
-    width: 1.0,
+    width: 0.98,
     height: 2.4,
     ceilingH: 3.4,
     axis: 'x',
@@ -502,7 +751,7 @@ export function buildVillaPinar(scene, materials) {
     initialOpen: false,
     mat: materials.woodWalnut
   });
-  buildGlassWall(-1.7, 5.2, -1.4, 5.2, 3.35, 1, false);
+  buildGlassWall(-1.67, 5.2, -1.4, 5.2, 3.35, 1, false);
 
   // Bedroom 2 South Wall + Garden Window (x: -1.4..+1.8, z: +5.2)
   buildWall(-1.4, 5.2, -0.7, 5.2, 3.4, 0.24, materials.wallPlaster);
@@ -519,7 +768,7 @@ export function buildVillaPinar(scene, materials) {
 
   // --- Interior Partition Walls & Interactive Doors ---
   // 1. Living Room / Home Office partition (z = +0.6, x: -7.6..-3.2) with open oak doorway at x = -4.05
-  buildWall(-7.6, 0.6, -4.6, 0.6, 3.4, 0.2, materials.wallPlaster);
+  buildWall(-7.6, 0.6, -4.6, 0.6, 3.65, 0.2, materials.wallPlaster);
   buildInteractiveDoor({
     id: 'door-office',
     name: 'Puerta Despacho',
@@ -527,7 +776,7 @@ export function buildVillaPinar(scene, materials) {
     z: 0.6,
     width: 1.0,
     height: 2.38,
-    ceilingH: 3.4,
+    ceilingH: 3.65,
     axis: 'x',
     type: 'hinge',
     openSign: 1,
@@ -535,7 +784,7 @@ export function buildVillaPinar(scene, materials) {
     initialOpen: true,
     mat: materials.woodFloor
   });
-  buildWall(-3.5, 0.6, -3.2, 0.6, 3.4, 0.2, materials.wallPlaster);
+  buildWall(-3.5, 0.6, -3.2, 0.6, 3.65, 0.2, materials.wallPlaster);
 
   // 2. Home Office East wall (x = -3.2, z: +0.6..+2.65)
   buildWall(-3.2, 0.6, -3.2, 2.65, 3.4, 0.2, materials.wallPlaster);
@@ -564,7 +813,7 @@ export function buildVillaPinar(scene, materials) {
   buildWall(2.8, -1.3, 2.8, 0.5, 3.65, 0.22, materials.wallPlaster);
 
   // 6. Corridor North Wall (z = +0.5, x: -0.2..+2.8)
-  buildWall(-0.2, 0.5, 2.8, 0.5, 3.4, 0.2, materials.wallPlaster);
+  buildWall(-0.2, 0.5, 2.8, 0.5, 3.65, 0.2, materials.wallPlaster);
 
   // 7. Master Suite Entrance Door at East end of Corridor (x = +2.8, z: +1.15)
   buildInteractiveDoor({
@@ -657,8 +906,8 @@ export function buildVillaPinar(scene, materials) {
   addBox(roofGroup, 11.7, 0.26, 7.9, materials.roofFascia, -2.55, 3.78, -1.15, true, true, false);
   // Warm Cedar Wood Soffit under overhang
   addBox(roofGroup, 11.5, 0.04, 7.7, materials.woodBeam, -2.55, 3.64, -1.15, false, true, false);
-  // Interior White Ceiling Tray in Living/Dining/Kitchen
-  addBox(roofGroup, 10.1, 0.06, 4.1, materials.ceilingWhite, -2.4, 3.62, -1.55, false, true, false);
+  // Interior White Ceiling Tray in Living/Dining/Kitchen (extended to x = 2.80)
+  addBox(roofGroup, 10.25, 0.06, 4.1, materials.ceilingWhite, -2.325, 3.62, -1.55, false, true, false);
 
   // 6 Exposed Oak Ceiling Beams in Living & Dining Room
   [-6.9, -5.45, -4.0, -2.55, -1.1, 0.35].forEach((bx) => {
@@ -671,9 +920,9 @@ export function buildVillaPinar(scene, materials) {
   addBox(roofGroup, 0.08, 0.04, 3.9, materials.ledWarmStrip, -7.35, 3.57, -1.55, false, false, false);
   addBox(roofGroup, 0.08, 0.04, 3.9, materials.ledWarmStrip, 2.55, 3.57, -1.55, false, false, false);
 
-  // Night Wing & Suite Roof Pavilion (x: +2.6..+9.2, z: -4.2..+5.8)
-  addBox(roofGroup, 6.7, 0.24, 10.0, materials.roofFascia, 5.9, 3.52, 0.8, true, true, false);
-  addBox(roofGroup, 6.5, 0.04, 9.8, materials.woodBeam, 5.9, 3.39, 0.8, false, true, false);
+  // Night Wing & Suite Roof Pavilion (x: +2.82..+9.25, z: -4.2..+5.8)
+  addBox(roofGroup, 6.43, 0.24, 10.0, materials.roofFascia, 6.035, 3.52, 0.8, true, true, false);
+  addBox(roofGroup, 6.33, 0.04, 9.8, materials.woodBeam, 5.985, 3.39, 0.8, false, true, false);
   addBox(roofGroup, 5.7, 0.05, 8.3, materials.ceilingWhite, 5.7, 3.38, 0.9, false, true, false);
 
   // Master Bedroom Coffered Ceiling Oak Beams & 4-Sided LED Cove
@@ -718,10 +967,10 @@ export function buildVillaPinar(scene, materials) {
   });
 
   // Low Travertine Monolithic Coffee Table + Books + Olive Vase
-  addRoundedBox(furnitureGroup, 1.02, 0.35, 1.42, 0.03, materials.travertine, -5.45, 0.175, -1.72, true, true, true);
+  addRoundedBox(furnitureGroup, 1.02, 0.35, 1.42, 0.03, materials.travertine, -5.45, 0.175, -1.72, true, true, true, { uvMode: 'local' });
   addBox(furnitureGroup, 0.3, 0.045, 0.4, materials.cabinetMatteDark, -5.42, 0.37, -1.38, true, true, false);
   addCylinder(furnitureGroup, 0.11, 0.08, 0.24, 16, materials.ceramicWhite, -5.48, 0.47, -1.92, true, true);
-  addRoundedBox(furnitureGroup, 0.32, 0.26, 0.32, 0.12, materials.pineNeedles, -5.48, 0.68, -1.92, true, false, false);
+  addRoundedBox(furnitureGroup, 0.32, 0.26, 0.32, 0.12, materials.pineNeedles, -5.48, 0.68, -1.92, true, false, false, { preserveUV: true });
 
   // Two Authentic Jeanneret-Style V-Leg Teak & Bouclé Lounge Armchairs + Cylindrical Side Table
   [-1.22, -2.25].forEach((az) => {
@@ -746,7 +995,7 @@ export function buildVillaPinar(scene, materials) {
 
   // Large Framed Abstract Painting on West Board-Formed Concrete Wall
   addBox(furnitureGroup, 0.05, 1.98, 1.58, materials.matteBlackMetal, -7.43, 1.85, -1.65, true, true, false);
-  addBox(furnitureGroup, 0.06, 1.9, 1.5, materials.abstractArt, -7.41, 1.85, -1.65, false, true, false);
+  addBox(furnitureGroup, 0.06, 1.9, 1.5, materials.abstractArt, -7.41, 1.85, -1.65, false, true, false, { preserveUV: true });
 
   // Floor Lamp & Pleated Curtains at Living Room North Glass
   addCylinder(furnitureGroup, 0.02, 0.02, 1.65, 10, materials.matteBlackMetal, -3.72, 0.825, -3.45, true, false);
@@ -782,7 +1031,7 @@ export function buildVillaPinar(scene, materials) {
     infPts.push(new THREE.Vector3(Math.sin(a) * 0.45, Math.sin(a * 2) * 0.16, Math.sin(a * 2) * 0.14 + Math.cos(a) * 0.68));
   }
   const infCurve = new THREE.CatmullRomCurve3(infPts, true);
-  const infGeo = new THREE.TubeGeometry(infCurve, 80, 0.02, 10, true);
+  const infGeo = ensureUv1(new THREE.TubeGeometry(infCurve, 80, 0.02, 10, true));
   const infMesh = new THREE.Mesh(infGeo, materials.ledWarmStrip);
   infMesh.position.set(-2.05, 2.46, -1.55);
   furnitureGroup.add(infMesh);
@@ -803,14 +1052,19 @@ export function buildVillaPinar(scene, materials) {
     new THREE.Vector3(0.47, 1.31, -1.55),
     new THREE.Vector3(0.39, 1.23, -1.55)
   ]);
-  const faucetMesh = new THREE.Mesh(new THREE.TubeGeometry(faucetCurve, 16, 0.014, 8, false), materials.matteBlackMetal);
+  const faucetMesh = new THREE.Mesh(ensureUv1(new THREE.TubeGeometry(faucetCurve, 16, 0.014, 8, false)), materials.matteBlackMetal);
   faucetMesh.castShadow = true;
   furnitureGroup.add(faucetMesh);
 
   addCylinder(furnitureGroup, 0.1, 0.08, 0.26, 16, materials.ceramicWhite, 0.25, 1.05, -2.28, true, true);
-  addRoundedBox(furnitureGroup, 0.36, 0.32, 0.36, 0.14, materials.pineNeedles, 0.25, 1.28, -2.28, true, false, false);
+  addRoundedBox(furnitureGroup, 0.36, 0.32, 0.36, 0.14, materials.pineNeedles, 0.25, 1.28, -2.28, true, false, false, { preserveUV: true });
   addBox(furnitureGroup, 0.045, 0.04, 2.1, materials.matteBlackMetal, 0.25, 2.38, -1.55, false, false, false);
   addBox(furnitureGroup, 0.035, 0.02, 2.05, materials.ledWarmStrip, 0.25, 2.35, -1.55, false, false, false);
+  // Suspension rods & ceiling canopies anchoring linear pendant to ceiling (y = 3.62)
+  addCylinder(furnitureGroup, 0.007, 0.007, 1.22, 8, materials.matteBlackMetal, 0.25, 3.01, -2.25, false, false);
+  addCylinder(furnitureGroup, 0.007, 0.007, 1.22, 8, materials.matteBlackMetal, 0.25, 3.01, -0.85, false, false);
+  addCylinder(furnitureGroup, 0.025, 0.025, 0.015, 12, materials.matteBlackMetal, 0.25, 3.585, -2.25, false, false);
+  addCylinder(furnitureGroup, 0.025, 0.025, 0.015, 12, materials.matteBlackMetal, 0.25, 3.585, -0.85, false, false);
 
   // 4 Sculpted Bar Stools with Curved Low Oak Backrest
   [-2.35, -1.82, -1.28, -0.75].forEach((sz) => {
@@ -864,7 +1118,7 @@ export function buildVillaPinar(scene, materials) {
           const bh = 0.22 + ((k + sIdx) % 3) * 0.045;
           addBox(furnitureGroup, 0.035, bh, 0.18, bookColors[(k + b) % 4], bx - 0.3 + k * 0.045, sy + 0.02 + bh * 0.5, libZ - 0.17, true, true, false);
         }
-        const torusSculp = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.025, 12, 24), materials.ceramicWhite);
+        const torusSculp = new THREE.Mesh(ensureUv1(new THREE.TorusGeometry(0.085, 0.025, 12, 24)), materials.ceramicWhite);
         torusSculp.position.set(bx + 0.22, sy + 0.11, libZ - 0.17);
         torusSculp.castShadow = true;
         furnitureGroup.add(torusSculp);
@@ -887,16 +1141,16 @@ export function buildVillaPinar(scene, materials) {
 
   // Woven Jute Rug, Minimalist Oak Desk, Articulated Cone Lamp & Cognac Leather Swivel Chair
   addBox(furnitureGroup, 2.6, 0.02, 1.68, materials.juteRug, -5.65, 0.01, 1.48, false, true, false);
-  addRoundedBox(furnitureGroup, 0.8, 0.045, 1.64, 0.02, materials.woodFloor, -5.9, 0.74, 1.42, true, true, true);
+  addRoundedBox(furnitureGroup, 0.8, 0.045, 1.64, 0.02, materials.woodFloor, -5.9, 0.74, 1.42, true, true, true, { uvMode: 'longAxis' });
   [[-6.24, 0.66], [-5.56, 0.66], [-6.24, 2.18], [-5.56, 2.18]].forEach(([lx, lz]) => {
-    addBox(furnitureGroup, 0.045, 0.72, 0.045, materials.woodFloor, lx, 0.36, lz, true, true, false);
+    addBox(furnitureGroup, 0.045, 0.72, 0.045, materials.woodFloor, lx, 0.36, lz, true, true, false, { uvMode: 'longAxis' });
   });
   // Laptop, notebook, articulated desk lamp with cone shade, ceramic vases
   addBox(furnitureGroup, 0.25, 0.015, 0.35, materials.matteBlackMetal, -5.88, 0.77, 1.4, true, false, false);
   const screen = addBox(furnitureGroup, 0.012, 0.22, 0.35, materials.matteBlackMetal, -6.0, 0.87, 1.4, true, false, false);
   screen.rotation.z = 0.15;
   addCylinder(furnitureGroup, 0.015, 0.015, 0.36, 8, materials.matteBlackMetal, -6.02, 0.94, 0.92, true, false);
-  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 16), materials.matteBlackMetal);
+  const lampShade = new THREE.Mesh(ensureUv1(new THREE.ConeGeometry(0.11, 0.16, 16)), materials.matteBlackMetal);
   lampShade.position.set(-5.92, 1.1, 0.94);
   lampShade.rotation.z = -0.35;
   lampShade.castShadow = true;
@@ -1014,8 +1268,8 @@ export function buildVillaPinar(scene, materials) {
 
   // Two Large Black-Framed Mirrors & Wall-Mounted Matte Black Faucets
   [-0.88, 0.18].forEach((mz) => {
-    addBox(furnitureGroup, 0.035, 1.38, 0.84, materials.matteBlackMetal, 6.32, 1.72, mz, true, false, false);
-    addBox(furnitureGroup, 0.04, 1.32, 0.78, materials.mirrorSurface, 6.33, 1.72, mz, false, false, false);
+    addBox(furnitureGroup, 0.035, 1.38, 0.84, materials.matteBlackMetal, 6.32, 1.76, mz, true, false, false);
+    addBox(furnitureGroup, 0.04, 1.32, 0.78, materials.mirrorSurface, 6.33, 1.76, mz, false, false, false);
     addBox(furnitureGroup, 0.22, 0.028, 0.028, materials.matteBlackMetal, 6.42, 1.04, mz, true, false, false);
   });
 
@@ -1031,7 +1285,7 @@ export function buildVillaPinar(scene, materials) {
     new THREE.Vector2(0.28, 0.09),
     new THREE.Vector2(0.0, 0.09)
   ];
-  const tubGeo = new THREE.LatheGeometry(tubPoints, 36);
+  const tubGeo = ensureUv1(new THREE.LatheGeometry(tubPoints, 36));
   tubGeo.scale(0.95, 1.0, 1.88);
   const tubMesh = new THREE.Mesh(tubGeo, materials.ceramicWhite);
   tubMesh.position.set(7.85, 0, -0.58);
@@ -1046,7 +1300,7 @@ export function buildVillaPinar(scene, materials) {
     new THREE.Vector3(8.05, 0.96, -1.38),
     new THREE.Vector3(7.94, 0.86, -1.28)
   ]);
-  furnitureGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tubFillerCurve, 16, 0.016, 8, false), materials.matteBlackMetal));
+  furnitureGroup.add(new THREE.Mesh(ensureUv1(new THREE.TubeGeometry(tubFillerCurve, 16, 0.016, 8, false)), materials.matteBlackMetal));
 
   const bathStool = new THREE.Group();
   bathStool.position.set(7.25, 0, -1.35);
@@ -1061,8 +1315,11 @@ export function buildVillaPinar(scene, materials) {
   // Walk-in Glass Rain Shower at North-East corner (x: +7.35..+8.6, z: -3.2..-1.85)
   addBox(furnitureGroup, 1.2, 2.65, 0.03, materials.architecturalGlass, 7.95, 1.325, -1.85, false, false, false);
   addBox(furnitureGroup, 1.2, 0.045, 0.05, materials.matteBlackMetal, 7.95, 2.65, -1.85, true, false, false);
+  addBox(furnitureGroup, 1.2, 0.025, 0.04, materials.matteBlackMetal, 7.95, 0.022, -1.85, false, false, false);
   addBox(furnitureGroup, 0.045, 2.65, 0.05, materials.matteBlackMetal, 7.35, 1.325, -1.85, true, false, false);
   addBox(furnitureGroup, 0.3, 0.02, 0.3, materials.matteBlackMetal, 7.95, 3.0, -2.52, false, false, false);
+  addCylinder(furnitureGroup, 0.014, 0.014, 0.38, 10, materials.matteBlackMetal, 7.95, 3.195, -2.52, true, false);
+  addCylinder(furnitureGroup, 0.032, 0.032, 0.016, 12, materials.matteBlackMetal, 7.95, 3.35, -2.52, false, false);
   // Two Wall Towel Bars + Hanging Towels on West shower wall (x = 6.32)
   [1.45, 0.95].forEach((ty) => {
     addBox(furnitureGroup, 0.05, 0.02, 0.55, materials.matteBlackMetal, 6.35, ty, -2.5, false, false, false);
@@ -1088,11 +1345,11 @@ export function buildVillaPinar(scene, materials) {
   // Nightstand + Ceramic Lamp with Conical Shade
   addRoundedBox(furnitureGroup, 0.44, 0.46, 0.48, 0.02, materials.woodBeam, 1.44, 0.23, 2.42, true, true, false);
   addCylinder(furnitureGroup, 0.08, 0.1, 0.16, 14, materials.ceramicWhite, 1.44, 0.54, 2.42, true, false);
-  const b2Shade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 16), materials.boucleSofa);
+  const b2Shade = new THREE.Mesh(ensureUv1(new THREE.ConeGeometry(0.14, 0.18, 16)), materials.boucleSofa);
   b2Shade.position.set(1.44, 0.68, 2.42);
   furnitureGroup.add(b2Shade);
   // Floor-to-ceiling Sliding Oak Wardrobe Doors on West wall (x = -1.26) with recessed black pulls
-  addBox(furnitureGroup, 0.12, 2.7, 2.25, materials.woodFloor, -1.25, 1.35, 3.55, true, true, false);
+  addBox(furnitureGroup, 0.12, 2.7, 2.25, materials.woodFloor, -1.25, 1.35, 3.55, true, true, false, { uvMode: 'door' });
   addBox(furnitureGroup, 0.02, 0.22, 0.03, materials.matteBlackMetal, -1.18, 1.15, 3.45, false, false, false);
   addBox(furnitureGroup, 0.02, 0.22, 0.03, materials.matteBlackMetal, -1.18, 1.15, 4.55, false, false, false);
   buildPleatedCurtain(furnitureGroup, -0.45, 1.68, 5.02, 0.48, 3.3, 'x');
@@ -1143,13 +1400,13 @@ export function buildVillaPinar(scene, materials) {
     lowerShape.closePath();
 
     const lowerDepth = w - 0.12;
-    const lowerGeo = new THREE.ExtrudeGeometry(lowerShape, {
+    const lowerGeo = ensureUv1(new THREE.ExtrudeGeometry(lowerShape, {
       depth: lowerDepth,
       bevelEnabled: true,
       bevelThickness: 0.05,
       bevelSize: 0.04,
       bevelSegments: 3
-    });
+    }));
     lowerGeo.translate(0, 0, -lowerDepth * 0.5);
     lowerGeo.rotateY(-Math.PI * 0.5);
     const lowerMesh = new THREE.Mesh(lowerGeo, bodyMat);
@@ -1166,13 +1423,13 @@ export function buildVillaPinar(scene, materials) {
     cabinShape.closePath();
 
     const cabinDepth = w * 0.74;
-    const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
+    const cabinGeo = ensureUv1(new THREE.ExtrudeGeometry(cabinShape, {
       depth: cabinDepth,
       bevelEnabled: true,
       bevelThickness: 0.04,
       bevelSize: 0.035,
       bevelSegments: 3
-    });
+    }));
     cabinGeo.translate(0, 0, -cabinDepth * 0.5);
     cabinGeo.rotateY(-Math.PI * 0.5);
     const cabinMesh = new THREE.Mesh(cabinGeo, bodyMat);
@@ -1189,17 +1446,18 @@ export function buildVillaPinar(scene, materials) {
     glassShape.closePath();
 
     const glassDepth = cabinDepth + 0.028;
-    const glassGeo = new THREE.ExtrudeGeometry(glassShape, {
+    const glassGeo = ensureUv1(new THREE.ExtrudeGeometry(glassShape, {
       depth: glassDepth,
       bevelEnabled: true,
       bevelThickness: 0.012,
       bevelSize: 0.012,
       bevelSegments: 2
-    });
+    }));
     glassGeo.translate(0, 0, -glassDepth * 0.5);
     glassGeo.rotateY(-Math.PI * 0.5);
     const glassMat = bodyMat === materials.carStealthBlack ? materials.architecturalGlass : materials.carStealthBlack;
     const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+    if (glassMat === materials.architecturalGlass) aoExcludeMeshes.push(glassMesh);
     car.add(glassMesh);
 
     // Lower matte black diffuser/splitter skirt & grille
@@ -1216,11 +1474,11 @@ export function buildVillaPinar(scene, materials) {
     addBox(car, 1.46, 0.04, 0.045, materials.carTaillightRed, 0, beltY - 0.08, len * 0.492, false, false, false);
 
     // 4 Recessed Alloy Wheels + Wheel Wells + Multi-Spoke Rims
-    const wellGeo = new THREE.CylinderGeometry(0.41, 0.41, 0.28, 22);
+    const wellGeo = applyCylinderUVs(new THREE.CylinderGeometry(0.41, 0.41, 0.28, 22), 0.41, 0.41, 0.28, materials.matteBlackMetal);
     wellGeo.rotateZ(Math.PI * 0.5);
-    const tireGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 28);
+    const tireGeo = applyCylinderUVs(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 28), 0.33, 0.33, 0.24, materials.matteBlackMetal);
     tireGeo.rotateZ(Math.PI * 0.5);
-    const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.255, 18);
+    const rimGeo = applyCylinderUVs(new THREE.CylinderGeometry(0.22, 0.22, 0.255, 18), 0.22, 0.22, 0.255, materials.carMetallicSilver);
     rimGeo.rotateZ(Math.PI * 0.5);
 
     [
@@ -1292,6 +1550,14 @@ export function buildVillaPinar(scene, materials) {
 
   const groundGeo = new THREE.ShapeGeometry(terrainShape, 48);
   groundGeo.rotateX(-Math.PI * 0.5);
+  {
+    const gUv = groundGeo.attributes.uv;
+    for (let i = 0; i < gUv.count; i++) {
+      gUv.setXY(i, gUv.getX(i) * 0.16, gUv.getY(i) * 0.16);
+    }
+    gUv.needsUpdate = true;
+    ensureUv1(groundGeo);
+  }
   const groundMesh = new THREE.Mesh(groundGeo, materials.pineSoil);
   groundMesh.position.y = -0.14;
   groundMesh.receiveShadow = true;
@@ -1319,6 +1585,14 @@ export function buildVillaPinar(scene, materials) {
 
   const lawnGeo = new THREE.ShapeGeometry(lawnShape);
   lawnGeo.rotateX(-Math.PI * 0.5);
+  {
+    const lUv = lawnGeo.attributes.uv;
+    for (let i = 0; i < lUv.count; i++) {
+      lUv.setXY(i, lUv.getX(i) * 0.22, lUv.getY(i) * 0.22);
+    }
+    lUv.needsUpdate = true;
+    ensureUv1(lawnGeo);
+  }
   const lawnMesh = new THREE.Mesh(lawnGeo, materials.lawnGrass);
   lawnMesh.position.y = -0.1;
   lawnMesh.receiveShadow = true;
@@ -1339,16 +1613,15 @@ export function buildVillaPinar(scene, materials) {
 
   const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-  function addConnectedBranch(parent, pStart, pEnd, rStart, rEnd, mat) {
+  function createBranchGeo(pStart, pEnd, rStart, rEnd) {
     const dir = new THREE.Vector3().subVectors(pEnd, pStart);
     const len = dir.length();
-    const geo = new THREE.CylinderGeometry(rEnd, rStart, len, 8);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(pStart).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(UP_AXIS, dir.normalize());
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
+    const geo = ensureUv1(new THREE.CylinderGeometry(rEnd, rStart, len, 8));
+    const mid = pStart.clone().addScaledVector(dir, 0.5);
+    const quat = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, dir.normalize());
+    const mat4 = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(mat4);
+    return geo;
   }
 
   function makeOrganicFoliageCluster(rx, ry, rz, seed) {
@@ -1364,7 +1637,7 @@ export function buildVillaPinar(scene, materials) {
       pos.setXYZ(i, vx * rx * bump, flatY * ry * bump, vz * rz * bump);
     }
     geo.computeVertexNormals();
-    return geo;
+    return ensureUv1(geo);
   }
 
   // Cache 3 organic foliage cluster geometries for high FPS
@@ -1373,57 +1646,6 @@ export function buildVillaPinar(scene, materials) {
     makeOrganicFoliageCluster(1.85, 0.72, 1.75, 2.7),
     makeOrganicFoliageCluster(1.55, 0.65, 1.5, 4.3)
   ];
-
-  function buildMediterraneanPine(px, pz, scale = 1.0, seed = 0) {
-    const pine = new THREE.Group();
-    pine.position.set(px, -0.14, pz);
-    pine.scale.setScalar(scale);
-    pine.rotation.y = seed * 1.37;
-    pineTreesGroup.add(pine);
-
-    // 3-Segment gently curving continuous trunk
-    const p0 = new THREE.Vector3(0, 0, 0);
-    const p1 = new THREE.Vector3(Math.sin(seed) * 0.14, 2.6, Math.cos(seed) * 0.1);
-    const p2 = new THREE.Vector3(Math.sin(seed + 1.2) * 0.22, 5.3, Math.cos(seed + 1.2) * 0.14);
-    const p3 = new THREE.Vector3(Math.sin(seed + 2.1) * 0.16, 7.2, Math.cos(seed + 2.1) * 0.08);
-
-    addConnectedBranch(pine, p0, p1, 0.34, 0.28, materials.pineBark);
-    addConnectedBranch(pine, p1, p2, 0.28, 0.22, materials.pineBark);
-    addConnectedBranch(pine, p2, p3, 0.22, 0.16, materials.pineBark);
-
-    // 5 Primary Forking Branches reaching INSIDE the umbrella foliage clusters
-    const branchTargets = [
-      new THREE.Vector3(-1.85, 8.7, 0.85),
-      new THREE.Vector3(1.9, 8.65, 0.65),
-      new THREE.Vector3(0.4, 8.85, -1.95),
-      new THREE.Vector3(-0.75, 8.6, -1.45),
-      new THREE.Vector3(0.15, 9.15, 0.35)
-    ];
-
-    const forkBase = p3.clone().add(new THREE.Vector3(0, -0.35, 0));
-    branchTargets.forEach((endPt, idx) => {
-      addConnectedBranch(pine, forkBase, endPt, 0.13, 0.055, materials.pineBark);
-
-      // Primary foliage pillow centered above branch tip (branch enters well inside cluster!)
-      const cMesh = new THREE.Mesh(
-        foliageGeoPool[(idx + Math.floor(seed)) % foliageGeoPool.length],
-        idx % 2 === 0 ? materials.pineNeedles : materials.pineShrubLight
-      );
-      cMesh.position.copy(endPt).add(new THREE.Vector3(0, 0.35, 0));
-      cMesh.rotation.y = idx * 1.1;
-      cMesh.castShadow = true;
-      cMesh.receiveShadow = true;
-      pine.add(cMesh);
-    });
-
-    // Top crowning umbrella cap bridging the cluster
-    const crownCap = new THREE.Mesh(foliageGeoPool[0], materials.pineNeedles);
-    crownCap.position.set(0.1, 9.35, -0.15);
-    crownCap.scale.set(1.28, 0.92, 1.24);
-    crownCap.castShadow = true;
-    crownCap.receiveShadow = true;
-    pine.add(crownCap);
-  }
 
   // Near & Midground Umbrella Pines framing Exterior Hero & every Interior Window
   const pinePositions = [
@@ -1437,7 +1659,90 @@ export function buildVillaPinar(scene, materials) {
     [26, -16, 1.5], [24, -4, 1.45], [24, 8, 1.4], [18, 20, 1.45],
     [4, 22, 1.5], [-10, 22, 1.45], [-22, 16, 1.5], [-25, 2, 1.48], [-24, -10, 1.52]
   ];
-  pinePositions.forEach(([px, pz, sc], idx) => buildMediterraneanPine(px, pz, sc, idx * 1.73));
+
+  // Canonical merged pine bark geometry (3 trunk segments + 5 branches) -> 1 InstancedMesh
+  const barkSeed = 0.7;
+  const p0 = new THREE.Vector3(0, 0, 0);
+  const p1 = new THREE.Vector3(Math.sin(barkSeed) * 0.14, 2.6, Math.cos(barkSeed) * 0.1);
+  const p2 = new THREE.Vector3(Math.sin(barkSeed + 1.2) * 0.22, 5.3, Math.cos(barkSeed + 1.2) * 0.14);
+  const p3 = new THREE.Vector3(Math.sin(barkSeed + 2.1) * 0.16, 7.2, Math.cos(barkSeed + 2.1) * 0.08);
+  const branchTargets = [
+    new THREE.Vector3(-1.85, 8.7, 0.85),
+    new THREE.Vector3(1.9, 8.65, 0.65),
+    new THREE.Vector3(0.4, 8.85, -1.95),
+    new THREE.Vector3(-0.75, 8.6, -1.45),
+    new THREE.Vector3(0.15, 9.15, 0.35)
+  ];
+  const forkBase = p3.clone().add(new THREE.Vector3(0, -0.35, 0));
+  const barkParts = [
+    createBranchGeo(p0, p1, 0.34, 0.28),
+    createBranchGeo(p1, p2, 0.28, 0.22),
+    createBranchGeo(p2, p3, 0.22, 0.16),
+    ...branchTargets.map((endPt) => createBranchGeo(forkBase, endPt, 0.13, 0.055))
+  ];
+  const canonicalBarkGeo = ensureUv1(mergeGeometries(barkParts, false));
+  barkParts.forEach((g) => g.dispose());
+
+  const pineBarkInst = new THREE.InstancedMesh(canonicalBarkGeo, materials.pineBark, pinePositions.length);
+  pineBarkInst.castShadow = true;
+  pineBarkInst.receiveShadow = true;
+
+  const pineDummy = new THREE.Object3D();
+  const clusterDummy = new THREE.Object3D();
+  const clusterMatrix = new THREE.Matrix4();
+  const pineFoliageBuckets = new Map();
+
+  pinePositions.forEach(([px, pz, sc], pIdx) => {
+    const seed = pIdx * 1.73;
+    pineDummy.position.set(px, -0.14, pz);
+    pineDummy.scale.setScalar(sc);
+    pineDummy.rotation.set(0, seed * 1.37, 0);
+    pineDummy.updateMatrix();
+    pineBarkInst.setMatrixAt(pIdx, pineDummy.matrix);
+
+    branchTargets.forEach((endPt, bIdx) => {
+      const poolIdx = (bIdx + Math.floor(seed)) % foliageGeoPool.length;
+      const matKey = bIdx % 2 === 0 ? 'pineNeedles' : 'pineShrubLight';
+      const bucketKey = `${poolIdx}|${matKey}`;
+      if (!pineFoliageBuckets.has(bucketKey)) {
+        pineFoliageBuckets.set(bucketKey, { poolIdx, matKey, matrices: [] });
+      }
+      clusterDummy.position.copy(endPt).add(new THREE.Vector3(0, 0.35, 0));
+      clusterDummy.rotation.set(0, bIdx * 1.1, 0);
+      clusterDummy.scale.set(1, 1, 1);
+      clusterDummy.updateMatrix();
+      clusterMatrix.multiplyMatrices(pineDummy.matrix, clusterDummy.matrix);
+      pineFoliageBuckets.get(bucketKey).matrices.push(clusterMatrix.clone());
+    });
+
+    const crownKey = `0|pineNeedles`;
+    if (!pineFoliageBuckets.has(crownKey)) {
+      pineFoliageBuckets.set(crownKey, { poolIdx: 0, matKey: 'pineNeedles', matrices: [] });
+    }
+    clusterDummy.position.set(0.1, 9.35, -0.15);
+    clusterDummy.rotation.set(0, 0, 0);
+    clusterDummy.scale.set(1.28, 0.92, 1.24);
+    clusterDummy.updateMatrix();
+    clusterMatrix.multiplyMatrices(pineDummy.matrix, clusterDummy.matrix);
+    pineFoliageBuckets.get(crownKey).matrices.push(clusterMatrix.clone());
+  });
+  pineBarkInst.instanceMatrix.needsUpdate = true;
+  pineTreesGroup.add(pineBarkInst);
+  instancedExcludes.add(pineBarkInst);
+
+  for (const bucket of pineFoliageBuckets.values()) {
+    const inst = new THREE.InstancedMesh(
+      foliageGeoPool[bucket.poolIdx],
+      materials[bucket.matKey],
+      bucket.matrices.length
+    );
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    bucket.matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+    inst.instanceMatrix.needsUpdate = true;
+    pineTreesGroup.add(inst);
+    instancedExcludes.add(inst);
+  }
 
   // Distant Continuous Forest Tree-Line Silhouette Ring (prevents flat horizon behind windows)
   const treeLineCount = 64;
@@ -1453,40 +1758,225 @@ export function buildVillaPinar(scene, materials) {
     dummy.updateMatrix();
     treeLineInst.setMatrixAt(i, dummy.matrix);
   }
+  treeLineInst.instanceMatrix.needsUpdate = true;
   exteriorGroup.add(treeLineInst);
+  instancedExcludes.add(treeLineInst);
 
-  // Mediterranean Shrubs, Rosemary Hedges, Ornamental Stipa Grasses & Fan Palms
+  // Mediterranean Shrubs & Rosemary Hedges (InstancedMesh per geometry/material bucket)
   const shrubPositions = [
     [-4.6, -10.3], [-3.2, -10.5], [-1.7, -10.4], [-0.2, -10.2], [8.8, -8.6],
     [9.1, -6.2], [9.2, -2.5], [9.1, 0.2], [-8.4, -2.6], [-8.5, 1.2],
     [-8.6, 2.8], [-1.3, 6.6], [1.65, 6.35], [5.8, 6.0], [7.4, 6.1],
     [10.2, -4.0], [10.4, -1.2], [-10.2, -7.8], [-10.5, -1.0]
   ];
+  const shrubBuckets = new Map();
   shrubPositions.forEach(([sx, sz], idx) => {
-    const shrub = new THREE.Mesh(foliageGeoPool[(idx + 1) % 3], idx % 2 === 0 ? materials.pineNeedles : materials.pineShrubLight);
-    shrub.position.set(sx, 0.28, sz);
-    shrub.scale.set(0.45, 0.72, 0.45);
-    shrub.rotation.y = idx * 0.9;
-    shrub.castShadow = true;
-    shrub.receiveShadow = true;
-    exteriorGroup.add(shrub);
+    const poolIdx = (idx + 1) % 3;
+    const matKey = idx % 2 === 0 ? 'pineNeedles' : 'pineShrubLight';
+    const bKey = `${poolIdx}|${matKey}`;
+    if (!shrubBuckets.has(bKey)) shrubBuckets.set(bKey, { poolIdx, matKey, matrices: [] });
+    dummy.position.set(sx, 0.28, sz);
+    dummy.scale.set(0.45, 0.72, 0.45);
+    dummy.rotation.set(0, idx * 0.9, 0);
+    dummy.updateMatrix();
+    shrubBuckets.get(bKey).matrices.push(dummy.matrix.clone());
   });
+  for (const bucket of shrubBuckets.values()) {
+    const shrubInst = new THREE.InstancedMesh(
+      foliageGeoPool[bucket.poolIdx],
+      materials[bucket.matKey],
+      bucket.matrices.length
+    );
+    shrubInst.castShadow = true;
+    shrubInst.receiveShadow = true;
+    bucket.matrices.forEach((m, i) => shrubInst.setMatrixAt(i, m));
+    shrubInst.instanceMatrix.needsUpdate = true;
+    exteriorGroup.add(shrubInst);
+    instancedExcludes.add(shrubInst);
+  }
 
-  // Ornamental Grass Tufts (Stipa / Pennisetum) near NW stepping stones & pool edge (matching Exterior photo!)
-  const grassBladeGeo = new THREE.ConeGeometry(0.035, 0.75, 4);
-  [[-8.8, -10.8], [-7.4, -11.4], [-5.8, -11.6], [-4.2, -11.5], [8.8, -9.8], [-9.2, 1.8]].forEach(([gx, gz]) => {
-    const tuft = new THREE.Group();
-    tuft.position.set(gx, -0.12, gz);
-    exteriorGroup.add(tuft);
+  // Ornamental Grass Tufts (Stipa / Pennisetum) -> single InstancedMesh (84 blades)
+  const grassBladeGeo = ensureUv1(new THREE.ConeGeometry(0.035, 0.75, 4));
+  const grassTuftOrigins = [[-8.8, -10.8], [-7.4, -11.4], [-5.8, -11.6], [-4.2, -11.5], [8.8, -9.8], [-9.2, 1.8]];
+  const grassInst = new THREE.InstancedMesh(grassBladeGeo, materials.ornamentalGrass, grassTuftOrigins.length * 14);
+  let grassIdx = 0;
+  grassTuftOrigins.forEach(([gx, gz]) => {
     for (let b = 0; b < 14; b++) {
-      const blade = new THREE.Mesh(grassBladeGeo, materials.ornamentalGrass);
       const ang = (b / 14) * Math.PI * 2;
-      blade.position.set(Math.cos(ang) * 0.14, 0.34, Math.sin(ang) * 0.14);
-      blade.rotation.z = -Math.cos(ang) * 0.45;
-      blade.rotation.x = Math.sin(ang) * 0.45;
-      tuft.add(blade);
+      dummy.position.set(gx + Math.cos(ang) * 0.14, -0.12 + 0.34, gz + Math.sin(ang) * 0.14);
+      dummy.rotation.set(Math.sin(ang) * 0.45, 0, -Math.cos(ang) * 0.45);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      grassInst.setMatrixAt(grassIdx++, dummy.matrix);
     }
   });
+  grassInst.instanceMatrix.needsUpdate = true;
+  exteriorGroup.add(grassInst);
+  instancedExcludes.add(grassInst);
+
+  // Pleated Translucent Linen Curtains -> single InstancedMesh (36 folds, added to aoExcludeMeshes)
+  if (curtainSpecs.length > 0) {
+    const foldsPerCurtain = 9;
+    const curtainUnitGeo = ensureUv1(new THREE.CylinderGeometry(0.65, 0.72, 1.0, 8));
+    const cUv = curtainUnitGeo.attributes.uv;
+    for (let i = 0; i < cUv.count; i++) {
+      cUv.setXY(i, cUv.getX(i) * 0.6, cUv.getY(i) * 8.2);
+    }
+    cUv.needsUpdate = true;
+    curtainUnitGeo.setAttribute('uv1', cUv);
+
+    const curtainInst = new THREE.InstancedMesh(
+      curtainUnitGeo,
+      materials.sheerCurtain,
+      curtainSpecs.length * foldsPerCurtain
+    );
+    const parentObj = new THREE.Object3D();
+    const foldObj = new THREE.Object3D();
+    const combinedMat4 = new THREE.Matrix4();
+    let cIdx = 0;
+
+    curtainSpecs.forEach(({ x, y, z, width, height, axis }) => {
+      parentObj.position.set(x, y, z);
+      parentObj.rotation.set(0, axis === 'z' ? Math.PI * 0.5 : 0, 0);
+      parentObj.scale.set(1, 1, 1);
+      parentObj.updateMatrix();
+
+      const foldW = width / foldsPerCurtain;
+      for (let i = 0; i < foldsPerCurtain; i++) {
+        const fx = -width * 0.5 + (i + 0.5) * foldW;
+        const fz = (i % 2 === 0 ? 1 : -1) * 0.024;
+        foldObj.position.set(fx, 0, fz);
+        foldObj.rotation.set(0, 0, 0);
+        foldObj.scale.set(foldW, height, foldW);
+        foldObj.updateMatrix();
+        combinedMat4.multiplyMatrices(parentObj.matrix, foldObj.matrix);
+        curtainInst.setMatrixAt(cIdx++, combinedMat4);
+      }
+    });
+    curtainInst.instanceMatrix.needsUpdate = true;
+    furnitureGroup.add(curtainInst);
+    aoExcludeMeshes.push(curtainInst);
+    instancedExcludes.add(curtainInst);
+  }
+
+  // ============================================================================
+  // 5B. GROUP-SCOPED STATIC GEOMETRY MERGING (VR Draw-Call Optimization)
+  // ============================================================================
+  const disposedSourceGeos = new Set();
+
+  function mergeStaticGroup(targetGroup, { excludeNodes = new Set(), excludeMeshes = new Set() } = {}) {
+    targetGroup.updateMatrixWorld(true);
+    const invGroup = targetGroup.matrixWorld.clone().invert();
+    const aoSet = new Set(aoExcludeMeshes);
+    const buckets = new Map();
+
+    const collectMeshes = (node) => {
+      if (excludeNodes.has(node)) return;
+      if (node.isMesh && !node.isInstancedMesh && !excludeMeshes.has(node)) {
+        const matUuid = node.material?.uuid || 'none';
+        const isAoEx = aoSet.has(node) ? 1 : 0;
+        const key = `${matUuid}|${node.castShadow ? 1 : 0}|${node.receiveShadow ? 1 : 0}|${isAoEx}`;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(node);
+      }
+      for (let i = 0; i < node.children.length; i++) {
+        collectMeshes(node.children[i]);
+      }
+    };
+    collectMeshes(targetGroup);
+
+    const relMatrix = new THREE.Matrix4();
+    for (const meshes of buckets.values()) {
+      if (meshes.length < 2) continue;
+
+      const needsNonIndexed = meshes.some((m) => m.geometry.index === null);
+      const prepared = [];
+      let compatible = true;
+
+      for (const m of meshes) {
+        let g = m.geometry.clone();
+        relMatrix.multiplyMatrices(invGroup, m.matrixWorld);
+        g.applyMatrix4(relMatrix);
+        ensureUv1(g);
+        if (needsNonIndexed && g.index !== null) {
+          const nonIdx = g.toNonIndexed();
+          g.dispose();
+          g = nonIdx;
+        }
+        if (!g.attributes.position || !g.attributes.normal) {
+          g.dispose();
+          compatible = false;
+          break;
+        }
+        prepared.push(g);
+      }
+
+      if (!compatible) {
+        prepared.forEach((g) => g.dispose());
+        continue;
+      }
+
+      const mergedGeo = mergeGeometries(prepared, false);
+      prepared.forEach((g) => g.dispose());
+      if (!mergedGeo) continue;
+
+      mergedGeo.computeBoundingBox();
+      mergedGeo.computeBoundingSphere();
+
+      const sample = meshes[0];
+      const mergedMesh = new THREE.Mesh(mergedGeo, sample.material);
+      mergedMesh.castShadow = sample.castShadow;
+      mergedMesh.receiveShadow = sample.receiveShadow;
+      targetGroup.add(mergedMesh);
+
+      if (aoSet.has(sample)) {
+        const removedSet = new Set(meshes);
+        for (let i = aoExcludeMeshes.length - 1; i >= 0; i--) {
+          if (removedSet.has(aoExcludeMeshes[i])) aoExcludeMeshes.splice(i, 1);
+        }
+        aoExcludeMeshes.push(mergedMesh);
+      }
+
+      for (const m of meshes) {
+        if (m.parent) m.parent.remove(m);
+        disposedSourceGeos.add(m.geometry);
+      }
+    }
+
+    // Prune decorative sub-groups left empty after merging
+    for (let i = targetGroup.children.length - 1; i >= 0; i--) {
+      const child = targetGroup.children[i];
+      if (
+        child.type === 'Group' &&
+        !excludeNodes.has(child) &&
+        child.children.length === 0
+      ) {
+        targetGroup.remove(child);
+      }
+    }
+  }
+
+  const doorPivotExcludes = new Set(interactiveDoors.map((d) => d.pivot));
+  mergeStaticGroup(architectureGroup, { excludeNodes: doorPivotExcludes });
+  mergeStaticGroup(upperWallGroup);
+  mergeStaticGroup(roofGroup);
+  mergeStaticGroup(exteriorGroup, {
+    excludeNodes: new Set([pineTreesGroup]),
+    excludeMeshes: new Set([poolWaterMesh, groundMesh, ...instancedExcludes])
+  });
+  mergeStaticGroup(furnitureGroup, {
+    excludeMeshes: instancedExcludes
+  });
+
+  // Dispose source geometries no longer referenced by any active mesh
+  const liveGeos = new Set();
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) liveGeos.add(obj.geometry);
+  });
+  for (const g of disposedSourceGeos) {
+    if (g && !liveGeos.has(g)) g.dispose();
+  }
+  disposedSourceGeos.clear();
 
   // ============================================================================
   // 6. INTERIOR PRACTICAL LIGHTS (Activated at Sunset & Night)
@@ -1528,6 +2018,32 @@ export function buildVillaPinar(scene, materials) {
     }
   }
 
+  function dispose() {
+    const geos = new Set();
+    root.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) {
+        geos.add(obj.geometry);
+      }
+      if (obj.isInstancedMesh && typeof obj.dispose === 'function') {
+        obj.dispose();
+      }
+    });
+    for (const g of foliageGeoPool) geos.add(g);
+    geos.add(grassBladeGeo);
+    for (const g of geos) {
+      g?.dispose();
+    }
+    poolWaterMaterial?.dispose();
+    aoExcludeMeshes.length = 0;
+    interactiveDoors.length = 0;
+    colliders.length = 0;
+    practicalLights.length = 0;
+    poolLights.length = 0;
+    if (root.parent) {
+      root.parent.remove(root);
+    }
+  }
+
   return {
     root,
     architectureGroup,
@@ -1541,7 +2057,8 @@ export function buildVillaPinar(scene, materials) {
     colliders,
     interactiveDoors,
     aoExcludeMeshes,
-    setDollhouseLevel
+    setDollhouseLevel,
+    dispose
   };
 }
 
