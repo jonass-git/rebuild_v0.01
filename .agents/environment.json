@@ -1,0 +1,9 @@
+{
+  "install": "npm ci --no-audit --no-fund",
+  "terminals": [
+    {
+      "name": "dev-server",
+      "command": "python -m http.server 8123"
+    }
+  ]
+}
