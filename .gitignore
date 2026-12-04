@@ -8,9 +8,6 @@ node_modules/
 # Capturas temporales de verificación QA
 qa-screenshots/
 
-# Archivos internos del entorno/agente
-.agents/
-
 # Sistema y logs
 .DS_Store
 Thumbs.db
