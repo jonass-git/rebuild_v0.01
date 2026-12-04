@@ -9,6 +9,14 @@
  *   East  (+X): Kitchen, Master Suite, W.I.C., Master Bathroom & Bedroom 3
  */
 
+export const TERRAIN_CONFIG = {
+  flatRadius: 22.0,
+  maxRadius: 175.0,
+  baseY: -0.14,
+  minHillHeight: 3.0,
+  maxHillHeight: 16.0
+};
+
 export const WORLD_CONFIG = {
   unit: 1.0,
   eyeHeight: 1.68,
@@ -255,7 +263,7 @@ export const SCROLL_CHAPTERS = [
       'Has recorrido los diez capítulos arquitectónicos de Villa Pinar. Toma ahora el control total: camina libremente con WASD o joystick táctil, abre y cierra puertas, inspecciona la planta en modo Dollhouse o teletranspórtate desde el minimapa.',
     area: '220 m² Construidos · 12 Zonas',
     height: 'Escala Real 1:1 (1 unidad = 1 m)',
-    materials: '3 Paletas PBR · 4 Modos de Luz',
+    materials: '8 Paletas PBR · 4 Modos de Luz',
     photoRef: './fotos-casa/Modern_house_floor_plan_render_f775c92d.jpg',
     photoLabel: 'Planta General 1:100',
     isFinale: true,
@@ -411,7 +419,7 @@ export const ROOMS = [
 ];
 
 /**
- * 3 Interior & Architectural Material Palettes (used to drive both base colors & procedural PBR maps)
+ * 8 Interior & Architectural Material Palettes (used to drive both base colors & procedural PBR maps)
  */
 export const MATERIAL_PALETTES = {
   moderno: {
@@ -473,6 +481,106 @@ export const MATERIAL_PALETTES = {
     cabinetDark: '#141210',
     metalFrame: '#2b221a',
     rugColor: '#b7a389'
+  },
+  japandi: {
+    id: 'japandi',
+    name: 'Japandi',
+    badge: 'Roble Pálido · Lino Orgánico · Yeso Cálido',
+    woodBase: '#d8c5aa',
+    woodDark: '#a89276',
+    beamColor: '#cbb698',
+    wallColor: '#f4efe6',
+    limewashColor: '#eae3d6',
+    concreteBase: '#c8c0b4',
+    marbleBase: '#f4efe7',
+    marbleVein: '#b5ab9c',
+    travertineBase: '#e4dacb',
+    sofaColor: '#f2ece1',
+    accentFabric: '#c8bfb0',
+    leatherColor: '#9b7251',
+    cabinetDark: '#2c2926',
+    metalFrame: '#252320',
+    rugColor: '#d6ccb8'
+  },
+  industrial: {
+    id: 'industrial',
+    name: 'Industrial',
+    badge: 'Hormigón Pulido · Acero Cepillado · Cuero',
+    woodBase: '#8e8a84',
+    woodDark: '#5b4b3c',
+    beamColor: '#8d6c4d',
+    wallColor: '#b8b6b2',
+    limewashColor: '#c9c6c0',
+    concreteBase: '#7b7d80',
+    marbleBase: '#e5e2dc',
+    marbleVein: '#6d6b68',
+    travertineBase: '#b7b2a8',
+    sofaColor: '#76492d',
+    accentFabric: '#5e3b24',
+    leatherColor: '#6f3e21',
+    cabinetDark: '#474c52',
+    metalFrame: '#2f343a',
+    rugColor: '#958f86'
+  },
+  mediterraneo: {
+    id: 'mediterraneo',
+    name: 'Mediterráneo',
+    badge: 'Cal Blanca · Travertino Dorado · Haya',
+    woodBase: '#caa074',
+    woodDark: '#8f643e',
+    beamColor: '#b98d5f',
+    wallColor: '#faf6ee',
+    limewashColor: '#f2eadc',
+    concreteBase: '#dfd5c6',
+    marbleBase: '#e6d8c0',
+    marbleVein: '#b79f7d',
+    travertineBase: '#e8dbc4',
+    sofaColor: '#f8f3e8',
+    accentFabric: '#d6c4ab',
+    leatherColor: '#a86439',
+    cabinetDark: '#2f2b27',
+    metalFrame: '#2a2622',
+    rugColor: '#dfd1ba'
+  },
+  darkLuxury: {
+    id: 'darkLuxury',
+    name: 'Dark Luxury',
+    badge: 'Mármol Negro · Piedra Carbón · Latón',
+    woodBase: '#5d3e28',
+    woodDark: '#352114',
+    beamColor: '#4e3320',
+    wallColor: '#6f6d6a',
+    limewashColor: '#5c5a57',
+    concreteBase: '#535458',
+    marbleBase: '#201e1c',
+    marbleVein: '#c99e63',
+    travertineBase: '#9e9282',
+    sofaColor: '#d9d0c4',
+    accentFabric: '#877a6b',
+    leatherColor: '#5c2d17',
+    cabinetDark: '#2a292b',
+    metalFrame: '#322b23',
+    rugColor: '#8d8376'
+  },
+  midCentury: {
+    id: 'midCentury',
+    name: 'Mid-Century',
+    badge: 'Haya Cálida · Cuero Vintage · Lino Tostado',
+    woodBase: '#b87644',
+    woodDark: '#7b4622',
+    beamColor: '#a66538',
+    wallColor: '#efe7da',
+    limewashColor: '#e4d9c7',
+    concreteBase: '#aba296',
+    marbleBase: '#f3ece0',
+    marbleVein: '#9d886f',
+    travertineBase: '#dfd1ba',
+    sofaColor: '#dfd2bc',
+    accentFabric: '#b88d61',
+    leatherColor: '#9c4c22',
+    cabinetDark: '#24201c',
+    metalFrame: '#1d1b18',
+    rugColor: '#c9b497'
   }
 };
 
@@ -501,7 +609,8 @@ export const LIGHTING_PRESETS = {
     interiorLights: 0.25,
     coveEmissive: 0.4,
     poolLightIntensity: 0.15,
-    nightFactor: 0.0
+    nightFactor: 0.0,
+    sky: { turbidity: 3.2, rayleigh: 1.45, mieCoefficient: 0.004, mieDirectionalG: 0.82 }
   },
   noon: {
     id: 'noon',
@@ -524,7 +633,8 @@ export const LIGHTING_PRESETS = {
     interiorLights: 0.14,
     coveEmissive: 0.22,
     poolLightIntensity: 0.0,
-    nightFactor: 0.0
+    nightFactor: 0.0,
+    sky: { turbidity: 2.0, rayleigh: 0.85, mieCoefficient: 0.0025, mieDirectionalG: 0.78 }
   },
   sunset: {
     id: 'sunset',
@@ -547,7 +657,8 @@ export const LIGHTING_PRESETS = {
     interiorLights: 0.92,
     coveEmissive: 1.25,
     poolLightIntensity: 0.95,
-    nightFactor: 0.3
+    nightFactor: 0.3,
+    sky: { turbidity: 8.5, rayleigh: 2.85, mieCoefficient: 0.0085, mieDirectionalG: 0.88 }
   },
   night: {
     id: 'night',
@@ -570,6 +681,7 @@ export const LIGHTING_PRESETS = {
     interiorLights: 1.55,
     coveEmissive: 1.95,
     poolLightIntensity: 2.4,
-    nightFactor: 1.0
+    nightFactor: 1.0,
+    sky: { turbidity: 1.8, rayleigh: 0.25, mieCoefficient: 0.002, mieDirectionalG: 0.72 }
   }
 };

@@ -47,7 +47,11 @@ const MIME_TYPES = {
   '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.gltf': 'model/gltf+json',
+  '.glb': 'model/gltf-binary',
+  '.bin': 'application/octet-stream',
+  '.wasm': 'application/wasm'
 };
 
 function startStaticServer(rootDir, port) {

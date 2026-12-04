@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -93,15 +93,23 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 
+const PRESET_FOG_DENSITY = {
+  morning: 0.0044,
+  noon: 0.0038,
+  sunset: 0.0052,
+  night: 0.0064
+};
+
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2('#dfb494', 0.0046);
+scene.fog = new THREE.FogExp2('#dfb494', PRESET_FOG_DENSITY.sunset);
 
 const camera = new THREE.PerspectiveCamera(
   appState.isMobile ? WORLD_CONFIG.mobileFov : WORLD_CONFIG.defaultFov,
   window.innerWidth / window.innerHeight,
   0.08,
-  240
+  480
 );
+camera.updateProjectionMatrix();
 
 // Camera rig enables VR locomotion (WebXR controls the camera pose directly)
 const cameraRig = new THREE.Group();
@@ -109,18 +117,94 @@ cameraRig.name = 'VRCameraRig';
 cameraRig.add(camera);
 scene.add(cameraRig);
 
-const roomEnvironment = new RoomEnvironment();
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-pmremGenerator.compileEquirectangularShader();
-const envTexture = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
-roomEnvironment.dispose();
-pmremGenerator.dispose();
-scene.environment = envTexture;
-scene.environmentIntensity = 0.46;
-
 const skyMaterial = createSkyDomeMaterial();
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 32, 24), skyMaterial);
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(185, 32, 24), skyMaterial);
 scene.add(skyDome);
+
+const sky = new Sky();
+sky.scale.setScalar(400);
+scene.add(sky);
+
+// Pre-warm skyDome geometry & shader on renderer so first switch to night has 0 geometry delta
+{
+  skyDome.visible = true;
+  sky.visible = false;
+  const warmRt = new THREE.WebGLRenderTarget(4, 4);
+  renderer.setRenderTarget(warmRt);
+  renderer.render(skyDome, camera);
+  renderer.setRenderTarget(null);
+  warmRt.dispose();
+}
+
+function configureSkyObject(skyObj, preset) {
+  const skyUniforms = skyObj.material.uniforms;
+  const skyCfg = preset.sky || {};
+  skyUniforms.turbidity.value = skyCfg.turbidity ?? 2.0;
+  skyUniforms.rayleigh.value = skyCfg.rayleigh ?? 1.0;
+  skyUniforms.mieCoefficient.value = skyCfg.mieCoefficient ?? 0.005;
+  skyUniforms.mieDirectionalG.value = skyCfg.mieDirectionalG ?? 0.8;
+  skyUniforms.sunPosition.value.set(...preset.sunPosition);
+}
+
+// Pre-bake atmospheric PMREM cubemaps for all 4 lighting presets (0 runtime alloc on switch)
+const envMapCache = new Map();
+{
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileCubemapShader?.();
+
+  for (const preset of Object.values(LIGHTING_PRESETS)) {
+    const envScene = new THREE.Scene();
+    const envDisposables = [];
+
+    if (preset.id === 'night') {
+      const nightSkyMat = createSkyDomeMaterial();
+      nightSkyMat.uniforms.uSunDir.value.set(...preset.sunPosition).normalize();
+      nightSkyMat.uniforms.uZenithColor.value.set(preset.skyZenith);
+      nightSkyMat.uniforms.uHorizonColor.value.set(preset.skyHorizon);
+      nightSkyMat.uniforms.uSunGlowColor.value.set(preset.skySunGlow);
+      nightSkyMat.uniforms.uNightFactor.value = preset.nightFactor;
+      const nightSkyGeo = new THREE.SphereGeometry(40, 24, 16);
+      const nightSkyMesh = new THREE.Mesh(nightSkyGeo, nightSkyMat);
+      envScene.add(nightSkyMesh);
+      envDisposables.push(nightSkyGeo, nightSkyMat);
+
+      const bounceGeo = new THREE.SphereGeometry(35, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+      const bounceMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(preset.hemiGround).lerp(new THREE.Color('#1c2c4c'), 0.25),
+        side: THREE.BackSide
+      });
+      const bounceMesh = new THREE.Mesh(bounceGeo, bounceMat);
+      envScene.add(bounceMesh);
+      envDisposables.push(bounceGeo, bounceMat);
+    } else {
+      const envSky = new Sky();
+      envSky.scale.setScalar(80);
+      configureSkyObject(envSky, preset);
+      if (envSky.material.uniforms.showSunDisc) {
+        envSky.material.uniforms.showSunDisc.value = 0;
+      }
+      envScene.add(envSky);
+      envDisposables.push(envSky.geometry, envSky.material);
+
+      const bounceGeo = new THREE.SphereGeometry(35, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+      const bounceMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(preset.hemiGround),
+        side: THREE.BackSide
+      });
+      const bounceMesh = new THREE.Mesh(bounceGeo, bounceMat);
+      envScene.add(bounceMesh);
+      envDisposables.push(bounceGeo, bounceMat);
+    }
+
+    const rt = pmremGenerator.fromScene(envScene, 0.04, 0.1, 500);
+    envMapCache.set(preset.id, rt);
+    for (const d of envDisposables) d.dispose();
+  }
+
+  pmremGenerator.dispose();
+}
+scene.environment = envMapCache.get('sunset')?.texture || null;
+scene.environmentIntensity = 0.46;
 
 const sunLight = new THREE.DirectionalLight('#ffa14a', 2.55);
 sunLight.position.set(-42, 11.5, -22);
@@ -463,6 +547,20 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
   const targetHorizon = new THREE.Color(preset.skyHorizon);
   const targetGlow = new THREE.Color(preset.skySunGlow);
   const targetFog = new THREE.Color(preset.fogColor);
+  const targetFogDensity = PRESET_FOG_DENSITY[preset.id] ?? preset.fogDensity;
+  const skyUniforms = sky.material.uniforms;
+  const skyCfg = preset.sky || {};
+
+  const cachedEnv = envMapCache.get(preset.id);
+  if (cachedEnv) {
+    scene.environment = cachedEnv.texture;
+  }
+
+  const updateSkyVisibility = (nightVal) => {
+    const showNightDome = nightVal > 0.45;
+    sky.visible = !showNightDome;
+    skyDome.visible = showNightDome;
+  };
 
   gsap.killTweensOf([
     sunLight,
@@ -481,6 +579,11 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     skyMaterial.uniforms.uHorizonColor.value,
     skyMaterial.uniforms.uSunGlowColor.value,
     skyMaterial.uniforms.uNightFactor,
+    skyUniforms.turbidity,
+    skyUniforms.rayleigh,
+    skyUniforms.mieCoefficient,
+    skyUniforms.mieDirectionalG,
+    skyUniforms.sunPosition.value,
     villa.poolWaterMaterial.uniforms.uNightGlow,
     materials.ledWarmStrip
   ]);
@@ -497,7 +600,7 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     hemiLight.groundColor.copy(targetHemiGround);
     hemiLight.intensity = preset.hemiIntensity;
     scene.fog.color.copy(targetFog);
-    scene.fog.density = preset.fogDensity;
+    scene.fog.density = targetFogDensity;
     renderer.toneMappingExposure = preset.exposure;
     scene.environmentIntensity = preset.envIntensity ?? 0.48;
 
@@ -506,6 +609,9 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
     skyMaterial.uniforms.uHorizonColor.value.copy(targetHorizon);
     skyMaterial.uniforms.uSunGlowColor.value.copy(targetGlow);
     skyMaterial.uniforms.uNightFactor.value = preset.nightFactor;
+
+    configureSkyObject(sky, preset);
+    updateSkyVisibility(preset.nightFactor);
 
     villa.poolWaterMaterial.uniforms.uSunDir.value.copy(targetSunDir);
     villa.poolWaterMaterial.uniforms.uSunColor.value.copy(targetSunCol);
@@ -543,14 +649,35 @@ export function setLightingPreset(presetId = 'sunset', animate = true) {
   gsap.to(hemiLight.groundColor, { r: targetHemiGround.r, g: targetHemiGround.g, b: targetHemiGround.b, duration: dur, overwrite: 'auto' });
   gsap.to(hemiLight, { intensity: preset.hemiIntensity, duration: dur, overwrite: 'auto' });
   gsap.to(scene.fog.color, { r: targetFog.r, g: targetFog.g, b: targetFog.b, duration: dur, overwrite: 'auto' });
-  gsap.to(scene.fog, { density: preset.fogDensity, duration: dur, overwrite: 'auto' });
+  gsap.to(scene.fog, { density: targetFogDensity, duration: dur, overwrite: 'auto' });
   gsap.to(renderer, { toneMappingExposure: preset.exposure, duration: dur, overwrite: 'auto' });
   gsap.to(scene, { environmentIntensity: preset.envIntensity ?? 0.48, duration: dur, overwrite: 'auto' });
 
   gsap.to(skyMaterial.uniforms.uZenithColor.value, { r: targetZenith.r, g: targetZenith.g, b: targetZenith.b, duration: dur, overwrite: 'auto' });
   gsap.to(skyMaterial.uniforms.uHorizonColor.value, { r: targetHorizon.r, g: targetHorizon.g, b: targetHorizon.b, duration: dur, overwrite: 'auto' });
   gsap.to(skyMaterial.uniforms.uSunGlowColor.value, { r: targetGlow.r, g: targetGlow.g, b: targetGlow.b, duration: dur, overwrite: 'auto' });
-  gsap.to(skyMaterial.uniforms.uNightFactor, { value: preset.nightFactor, duration: dur, overwrite: 'auto' });
+  gsap.to(skyMaterial.uniforms.uNightFactor, {
+    value: preset.nightFactor,
+    duration: dur,
+    overwrite: 'auto',
+    onStart: () => updateSkyVisibility(skyMaterial.uniforms.uNightFactor.value),
+    onUpdate: () => updateSkyVisibility(skyMaterial.uniforms.uNightFactor.value),
+    onComplete: () => updateSkyVisibility(preset.nightFactor)
+  });
+
+  gsap.to(skyUniforms.turbidity, { value: skyCfg.turbidity ?? 2.0, duration: dur, overwrite: 'auto' });
+  gsap.to(skyUniforms.rayleigh, { value: skyCfg.rayleigh ?? 1.0, duration: dur, overwrite: 'auto' });
+  gsap.to(skyUniforms.mieCoefficient, { value: skyCfg.mieCoefficient ?? 0.005, duration: dur, overwrite: 'auto' });
+  gsap.to(skyUniforms.mieDirectionalG, { value: skyCfg.mieDirectionalG ?? 0.8, duration: dur, overwrite: 'auto' });
+  gsap.to(skyUniforms.sunPosition.value, {
+    x: targetSunPos.x,
+    y: targetSunPos.y,
+    z: targetSunPos.z,
+    duration: dur,
+    ease: 'power2.out',
+    overwrite: 'auto'
+  });
+
   gsap.to(villa.poolWaterMaterial.uniforms.uNightGlow, { value: preset.poolLightIntensity, duration: dur, overwrite: 'auto' });
 
   gsap.to(materials.ledWarmStrip, { emissiveIntensity: preset.coveEmissive, duration: dur, overwrite: 'auto' });
@@ -758,7 +885,14 @@ initScrollTrigger();
 // ============================================================================
 // 5. INTERACTIVE TOUR ENGINE (1st Person Walk, Dollhouse, Guided Tour & Minimap)
 // ============================================================================
+let preTourScrollY = 0;
+
 export function enterInteractiveTour(subMode = 'walk') {
+  if (appState.mode === 'scroll' && !document.body.classList.contains('tour-mode-active')) {
+    preTourScrollY = window.scrollY;
+  }
+  gsap.killTweensOf(window);
+  syncScrollStateToWindow();
   appState.mode = subMode;
   document.body.classList.add('tour-mode-active');
 
@@ -780,6 +914,7 @@ export function exitInteractiveTour() {
   if (document.pointerLockElement === canvas) {
     document.exitPointerLock?.();
   }
+  gsap.killTweensOf(window);
   gsap.killTweensOf(camera.position);
   gsap.killTweensOf(orbitControls.target);
   orbitControls.enabled = false;
@@ -794,7 +929,11 @@ export function exitInteractiveTour() {
   const doorPrompt = document.getElementById('door-interaction-prompt');
   if (doorPrompt) doorPrompt.classList.add('hidden');
 
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const restoreY = THREE.MathUtils.clamp(preTourScrollY, 0, maxScroll);
+  window.scrollTo({ top: restoreY, behavior: 'instant' });
   ScrollTrigger.refresh();
+  syncScrollStateToWindow();
   const chapterFloat = getChapterFloatFromScrollY(window.scrollY);
   const maxIdx = SCROLL_CHAPTERS.length - 1;
   const p = chapterFloat / maxIdx;
@@ -1236,11 +1375,14 @@ document.querySelectorAll('[data-scroll-to]').forEach((btn) => {
               0,
               maxScroll
             );
+      syncScrollStateToWindow();
       gsap.to(window, {
         scrollTo: { y: targetY },
         duration: appState.reducedMotion ? 0 : 1.0,
         ease: 'power3.inOut',
-        overwrite: 'auto'
+        overwrite: 'auto',
+        onUpdate: syncScrollStateToWindow,
+        onComplete: syncScrollStateToWindow
       });
     }
   });
@@ -1298,7 +1440,112 @@ document.getElementById('door-interaction-prompt')?.addEventListener('click', ()
   if (appState.walk.nearestDoor) appState.walk.nearestDoor.toggle();
 });
 
+const MAX_WHEEL_STEP_PX = 90;
+const MAX_SCROLL_SPEED_PX = 1100;
+const SCROLL_DAMPING = 7.5;
+const scrollState = {
+  currentY: window.scrollY,
+  targetY: window.scrollY,
+  isWheelActive: false,
+  expectedScrollY: window.scrollY,
+  lastWriteTime: 0,
+  minRecentY: window.scrollY,
+  maxRecentY: window.scrollY
+};
+const recentScrollWrites = [];
+
+function recordProgrammaticScrollWrite(y, now) {
+  recentScrollWrites.push({ y, t: now });
+  while (recentScrollWrites.length > 0 && (now - recentScrollWrites[0].t > 180 || recentScrollWrites.length > 24)) {
+    recentScrollWrites.shift();
+  }
+  let minY = y;
+  let maxY = y;
+  for (let i = 0; i < recentScrollWrites.length; i++) {
+    const wy = recentScrollWrites[i].y;
+    if (wy < minY) minY = wy;
+    if (wy > maxY) maxY = wy;
+  }
+  scrollState.expectedScrollY = y;
+  scrollState.lastWriteTime = now;
+  scrollState.minRecentY = minY;
+  scrollState.maxRecentY = maxY;
+}
+
+function syncScrollStateToWindow() {
+  const y = window.scrollY;
+  scrollState.isWheelActive = false;
+  scrollState.currentY = y;
+  scrollState.targetY = y;
+  scrollState.expectedScrollY = y;
+  scrollState.minRecentY = y;
+  scrollState.maxRecentY = y;
+  scrollState.lastWriteTime = 0;
+  recentScrollWrites.length = 0;
+}
+
+function onWheel(e) {
+  if (appState.mode !== 'scroll') return;
+  if (renderer.xr.isPresenting || appState.vr.active) return;
+  if (appState.reducedMotion) return;
+  const modal = document.getElementById('ref-photo-modal');
+  if (modal && !modal.classList.contains('hidden')) return;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (e.target?.closest?.('.dock-group-materials')) return;
+
+  e.preventDefault();
+  gsap.killTweensOf(window);
+
+  let deltaPx = e.deltaY;
+  if (e.deltaMode === 1) deltaPx *= 18;
+  else if (e.deltaMode === 2) deltaPx *= window.innerHeight * 0.85;
+
+  const clampedImpulse = THREE.MathUtils.clamp(deltaPx, -MAX_WHEEL_STEP_PX, MAX_WHEEL_STEP_PX);
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+  if (!scrollState.isWheelActive) {
+    syncScrollStateToWindow();
+    recordProgrammaticScrollWrite(scrollState.currentY, performance.now());
+  }
+  scrollState.isWheelActive = true;
+  scrollState.targetY = THREE.MathUtils.clamp(scrollState.targetY + clampedImpulse, 0, maxScroll);
+}
+
+function onNativeScroll() {
+  const now = performance.now();
+  const winY = window.scrollY;
+  if (scrollState.isWheelActive && now - scrollState.lastWriteTime < 350) {
+    const withinRecentSpan = winY >= scrollState.minRecentY - 4 && winY <= scrollState.maxRecentY + 4;
+    const withinExpectedTol = Math.abs(winY - scrollState.expectedScrollY) <= Math.max(4, MAX_SCROLL_SPEED_PX * 0.06);
+    if (withinRecentSpan || withinExpectedTol) {
+      return;
+    }
+  }
+  syncScrollStateToWindow();
+}
+
+function onTouchStartScrollSync() {
+  syncScrollStateToWindow();
+}
+
+const SCROLL_NAV_KEYS = new Set([
+  'PageUp',
+  'PageDown',
+  'Space',
+  'Home',
+  'End',
+  'ArrowUp',
+  'ArrowDown'
+]);
+
+window.addEventListener('wheel', onWheel, { passive: false });
+window.addEventListener('scroll', onNativeScroll, { passive: true });
+window.addEventListener('touchstart', onTouchStartScrollSync, { passive: true });
+
 function onKeyDown(e) {
+  if (appState.mode === 'scroll' && SCROLL_NAV_KEYS.has(e.code)) {
+    syncScrollStateToWindow();
+  }
   if (e.code === 'KeyE' && appState.mode === 'walk' && appState.walk.nearestDoor) {
     appState.walk.nearestDoor.toggle();
     return;
@@ -1462,6 +1709,7 @@ if (joystickZone && joystickKnob) {
 
 function onResize() {
   if (renderer.xr.isPresenting) return;
+  syncScrollStateToWindow();
   const w = window.innerWidth;
   const h = window.innerHeight;
   const wasMobile = appState.isMobile;
@@ -1817,7 +2065,31 @@ function animate() {
     return;
   }
 
+  let wroteWheelScrollThisFrame = false;
   if (appState.mode === 'scroll') {
+    if (!isPresentingVR && !appState.reducedMotion && scrollState.isWheelActive) {
+      const diff = scrollState.targetY - scrollState.currentY;
+      if (Math.abs(diff) <= 0.25) {
+        scrollState.currentY = scrollState.targetY;
+        scrollState.isWheelActive = false;
+      } else {
+        const alpha = 1 - Math.exp(-SCROLL_DAMPING * dt);
+        const rawStep = diff * alpha;
+        const maxFrameStep = MAX_SCROLL_SPEED_PX * dt;
+        const clampedStep = THREE.MathUtils.clamp(rawStep, -maxFrameStep, maxFrameStep);
+        scrollState.currentY += clampedStep;
+      }
+      recordProgrammaticScrollWrite(scrollState.currentY, now);
+      wroteWheelScrollThisFrame = true;
+      window.scrollTo({ top: scrollState.currentY, behavior: 'instant' });
+      const chapterFloat = getChapterFloatFromScrollY(scrollState.currentY);
+      const normProgress = chapterFloat / (SCROLL_CHAPTERS.length - 1);
+      appState.scrollProgress = normProgress;
+      appState.smoothScrollProgress = chapterFloat;
+      applyScrollCameraAtProgress(chapterFloat);
+      updateActiveChapterUI(Math.round(chapterFloat), normProgress);
+    }
+
     appState.pointerParallax.x += (appState.pointerParallax.targetX - appState.pointerParallax.x) * 0.08;
     appState.pointerParallax.y += (appState.pointerParallax.targetY - appState.pointerParallax.y) * 0.08;
     applyScrollCameraAtProgress(appState.smoothScrollProgress);
@@ -1844,6 +2116,9 @@ function animate() {
   }
 
   composer.render();
+  if (wroteWheelScrollThisFrame && scrollState.isWheelActive) {
+    scrollState.lastWriteTime = performance.now();
+  }
 }
 
 renderer.setAnimationLoop(animate);
@@ -1858,6 +2133,9 @@ export function disposeApp() {
   ScrollTrigger.getAll().forEach((st) => st.kill());
   gsap.globalTimeline.clear();
 
+  window.removeEventListener('wheel', onWheel);
+  window.removeEventListener('scroll', onNativeScroll);
+  window.removeEventListener('touchstart', onTouchStartScrollSync);
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   canvas.removeEventListener('pointerdown', onCanvasPointerDown);
@@ -1871,8 +2149,14 @@ export function disposeApp() {
   disposeMaterialLibrary(materials);
 
   skyMaterial.dispose();
+  skyDome.geometry.dispose();
+  sky.material.dispose();
+  sky.geometry.dispose();
   sunLight.shadow?.map?.dispose();
-  envTexture?.dispose();
+  for (const rt of envMapCache.values()) {
+    rt.dispose();
+  }
+  envMapCache.clear();
   scene.environment = null;
 
   const remainingGeos = new Set();

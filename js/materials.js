@@ -213,7 +213,7 @@ function generateAbstractArtTexture() {
 
 /**
  * Photometrically calibrated linear-space tints (color * GPUOpen sRGB albedoMap)
- * Preserves authentic luminance across Moderno, Escandinavo, and Warm Luxury without crushed blacks.
+ * Preserves authentic luminance across all 8 architectural palettes without crushed blacks.
  */
 const PBR_PALETTE_TINTS = {
   moderno: {
@@ -263,13 +263,93 @@ const PBR_PALETTE_TINTS = {
     cognacLeather: '#cc9470',
     cabinetMatteDark: '#141210',
     matteBlackMetal: '#2b221a'
+  },
+  japandi: {
+    boardConcrete: '#ece4d7',
+    woodFloor: '#f6ebd8',
+    woodBeam: '#e8dac2',
+    woodWalnut: '#d6c2a5',
+    veinedMarble: '#f7f3eb',
+    travertine: '#efe7da',
+    boucleSofa: '#f5efe4',
+    juteRug: '#e6dcc8',
+    wallPlaster: '#f9f5ed',
+    limewashWall: '#f1eadc',
+    accentFabric: '#dcd3c4',
+    cognacLeather: '#e0bc9b',
+    cabinetMatteDark: '#2c2926',
+    matteBlackMetal: '#252320'
+  },
+  industrial: {
+    boardConcrete: '#a6a8ab',
+    woodFloor: '#b4b2ae',
+    woodBeam: '#c7a27e',
+    woodWalnut: '#8d735b',
+    veinedMarble: '#eceae4',
+    travertine: '#cfc9be',
+    boucleSofa: '#c9936d',
+    juteRug: '#b5afa5',
+    wallPlaster: '#c8c6c2',
+    limewashWall: '#dedbd4',
+    accentFabric: '#b07b58',
+    cognacLeather: '#b87b52',
+    cabinetMatteDark: '#6b727a',
+    matteBlackMetal: '#484f57'
+  },
+  mediterraneo: {
+    boardConcrete: '#f4ecdf',
+    woodFloor: '#f2d3ad',
+    woodBeam: '#e2bd92',
+    woodWalnut: '#b88559',
+    veinedMarble: '#f2e6d0',
+    travertine: '#f6ead6',
+    boucleSofa: '#fcf8ef',
+    juteRug: '#ece0cc',
+    wallPlaster: '#fdf9f1',
+    limewashWall: '#f7f0e2',
+    accentFabric: '#e8d8c2',
+    cognacLeather: '#e5b186',
+    cabinetMatteDark: '#2f2b27',
+    matteBlackMetal: '#2a2622'
+  },
+  darkLuxury: {
+    boardConcrete: '#8a8680',
+    woodFloor: '#8c6142',
+    woodBeam: '#785136',
+    woodWalnut: '#593923',
+    veinedMarble: '#ddd0be',
+    travertine: '#b8aa96',
+    boucleSofa: '#e2d9cd',
+    juteRug: '#a39788',
+    wallPlaster: '#96938e',
+    limewashWall: '#84817c',
+    accentFabric: '#a69887',
+    cognacLeather: '#9c6344',
+    cabinetMatteDark: '#3f3c40',
+    matteBlackMetal: '#4a4035'
+  },
+  midCentury: {
+    boardConcrete: '#d9cfc0',
+    woodFloor: '#e5aa78',
+    woodBeam: '#d69764',
+    woodWalnut: '#9c5e36',
+    veinedMarble: '#faf4ea',
+    travertine: '#efe2ce',
+    boucleSofa: '#ebe0cc',
+    juteRug: '#dec9ac',
+    wallPlaster: '#f7f0e4',
+    limewashWall: '#eee4d3',
+    accentFabric: '#d6ab7f',
+    cognacLeather: '#d88652',
+    cabinetMatteDark: '#24201c',
+    matteBlackMetal: '#1d1b18'
   }
 };
 
-// Pre-warmed marble texture sets so switching to/from Warm Luxury has zero HTTP requests or frame stalls
+// Pre-warmed texture sets across all 8 presets so switching has zero HTTP requests or frame stalls
 const paletteMapCache = {};
 
-function ensureMarbleCaches() {
+function ensurePaletteMapCaches() {
   if (!paletteMapCache.lightMarble) {
     paletteMapCache.lightMarble = loadPbrSet('cream-onyx', {
       repeat: [1, 1],
@@ -287,98 +367,327 @@ function ensureMarbleCaches() {
       normalMap: paletteMapCache.lightMarble.normalMap
     };
   }
+  if (!paletteMapCache.oakWood) {
+    paletteMapCache.oakWood = loadPbrSet('pale-oak-solid-wood', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.beechWood) {
+    paletteMapCache.beechWood = loadPbrSet('european-beech-hardwood', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.concretePlanks) {
+    paletteMapCache.concretePlanks = loadPbrSet('concrete-planks', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.concretePlain) {
+    paletteMapCache.concretePlain = loadPbrSet('concrete-plain', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.cleanPlaster) {
+    paletteMapCache.cleanPlaster = loadPbrSet('th-clean-plaster', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.grayPlaster) {
+    paletteMapCache.grayPlaster = loadPbrSet('th-gray-plaster', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.travertineTiles) {
+    paletteMapCache.travertineTiles = loadPbrSet('th-beige-marble-tiles', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.boucleFabric) {
+    paletteMapCache.boucleFabric = loadPbrSet('porcelain-ramie-fabric', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.linenFabric) {
+    paletteMapCache.linenFabric = loadPbrSet('linen-hikari-fabric', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.brownLeather) {
+    paletteMapCache.brownLeather = loadPbrSet('th-brown-leather', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.aluminumMatte) {
+    paletteMapCache.aluminumMatte = loadPbrSet('aluminum-matte', {
+      repeat: [1, 1],
+      anisotropy: 4,
+      maps: ['albedo', 'normal', 'roughness']
+    });
+  }
+  if (!paletteMapCache.blackPlastic) {
+    paletteMapCache.blackPlastic = {
+      map: null,
+      normalMap: loadPbrSet('black-plastic', {
+        repeat: [1, 1],
+        anisotropy: 4,
+        maps: ['normal']
+      }).normalMap,
+      roughnessMap: null
+    };
+  }
   return paletteMapCache;
 }
+
+const PALETTE_PRESET_CONFIG = {
+  moderno: {
+    maps: {
+      woodFloor: 'oakWood',
+      woodBeam: 'oakWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'concretePlanks',
+      wallPlaster: 'grayPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'lightMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'boucleFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.38, clearcoatRoughness: 0.16, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.78, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.16, roughness: 0.42 },
+      cognacLeather: { clearcoat: 0.16, clearcoatRoughness: 0.38, roughness: 0.82 }
+    }
+  },
+  escandinavo: {
+    maps: {
+      woodFloor: 'oakWood',
+      woodBeam: 'oakWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'concretePlanks',
+      wallPlaster: 'grayPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'lightMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'boucleFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.38, clearcoatRoughness: 0.16, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.78, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.16, roughness: 0.42 },
+      cognacLeather: { clearcoat: 0.16, clearcoatRoughness: 0.38, roughness: 0.82 }
+    }
+  },
+  warmLuxury: {
+    maps: {
+      woodFloor: 'oakWood',
+      woodBeam: 'oakWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'concretePlanks',
+      wallPlaster: 'grayPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'darkMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'boucleFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.44, clearcoatRoughness: 0.14, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.78, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.16, roughness: 0.42 },
+      cognacLeather: { clearcoat: 0.20, clearcoatRoughness: 0.38, roughness: 0.80 }
+    }
+  },
+  japandi: {
+    maps: {
+      woodFloor: 'oakWood',
+      woodBeam: 'oakWood',
+      woodWalnut: 'oakWood',
+      boardConcrete: 'cleanPlaster',
+      wallPlaster: 'cleanPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'lightMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'linenFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.18, clearcoatRoughness: 0.28, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.72, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.12, roughness: 0.52 },
+      cognacLeather: { clearcoat: 0.12, clearcoatRoughness: 0.38, roughness: 0.86 }
+    }
+  },
+  industrial: {
+    maps: {
+      woodFloor: 'concretePlain',
+      woodBeam: 'oakWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'concretePlain',
+      wallPlaster: 'concretePlain',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'lightMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'brownLeather',
+      accentFabric: 'brownLeather',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'aluminumMatte'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.24, clearcoatRoughness: 0.24, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.85, roughness: 0.55 },
+      cabinetMatteDark: { metalness: 0.80, roughness: 0.58 },
+      cognacLeather: { clearcoat: 0.22, clearcoatRoughness: 0.38, roughness: 0.78 }
+    }
+  },
+  mediterraneo: {
+    maps: {
+      woodFloor: 'beechWood',
+      woodBeam: 'beechWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'cleanPlaster',
+      wallPlaster: 'cleanPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'travertineTiles',
+      travertine: 'travertineTiles',
+      boucleSofa: 'boucleFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.22, clearcoatRoughness: 0.26, roughness: 0.88 },
+      matteBlackMetal: { metalness: 0.74, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.16, roughness: 0.45 },
+      cognacLeather: { clearcoat: 0.16, clearcoatRoughness: 0.38, roughness: 0.82 }
+    }
+  },
+  darkLuxury: {
+    maps: {
+      woodFloor: 'beechWood',
+      woodBeam: 'beechWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'grayPlaster',
+      wallPlaster: 'grayPlaster',
+      limewashWall: 'grayPlaster',
+      veinedMarble: 'darkMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'boucleFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'aluminumMatte'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.48, clearcoatRoughness: 0.12, roughness: 0.92 },
+      matteBlackMetal: { metalness: 0.84, roughness: 0.62 },
+      cabinetMatteDark: { metalness: 0.75, roughness: 0.48 },
+      cognacLeather: { clearcoat: 0.22, clearcoatRoughness: 0.38, roughness: 0.76 }
+    }
+  },
+  midCentury: {
+    maps: {
+      woodFloor: 'beechWood',
+      woodBeam: 'beechWood',
+      woodWalnut: 'beechWood',
+      boardConcrete: 'concretePlanks',
+      wallPlaster: 'grayPlaster',
+      limewashWall: 'cleanPlaster',
+      veinedMarble: 'lightMarble',
+      travertine: 'travertineTiles',
+      boucleSofa: 'linenFabric',
+      accentFabric: 'linenFabric',
+      juteRug: 'linenFabric',
+      cognacLeather: 'brownLeather',
+      matteBlackMetal: 'aluminumMatte',
+      cabinetMatteDark: 'blackPlastic'
+    },
+    scalars: {
+      veinedMarble: { clearcoat: 0.34, clearcoatRoughness: 0.18, roughness: 1.0 },
+      matteBlackMetal: { metalness: 0.78, roughness: 1.0 },
+      cabinetMatteDark: { metalness: 0.16, roughness: 0.42 },
+      cognacLeather: { clearcoat: 0.22, clearcoatRoughness: 0.32, roughness: 0.76 }
+    }
+  }
+};
 
 /**
  * Create the complete shared PBR material registry for Villa Pinar (36 named materials)
  */
 export function createMaterialLibrary() {
   const tints = PBR_PALETTE_TINTS.moderno;
-  const marbleCaches = ensureMarbleCaches();
+  const caches = ensurePaletteMapCaches();
+  const marbleCaches = caches;
 
-  const oakWoodMaps = loadPbrSet('pale-oak-solid-wood', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const woodFloorMaps = oakWoodMaps;
-  const woodBeamMaps = oakWoodMaps;
+  const woodFloorMaps = caches.oakWood;
+  const woodBeamMaps = caches.oakWood;
+  const woodWalnutMaps = caches.beechWood;
+  const woodCladdingMaps = caches.beechWood;
 
-  const beechWoodMaps = loadPbrSet('european-beech-hardwood', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const woodWalnutMaps = beechWoodMaps;
-  const woodCladdingMaps = beechWoodMaps;
+  const concretePlanksMaps = caches.concretePlanks;
+  const polishedConcreteMaps = caches.concretePlain;
+  const garageCeilingMaps = caches.concretePlain;
 
-  const concretePlanksMaps = loadPbrSet('concrete-planks', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const wallPlasterMaps = caches.grayPlaster;
+  const ceilingPlasterMaps = caches.grayPlaster;
+  const limewashWallMaps = caches.cleanPlaster;
+  const travertineMaps = caches.travertineTiles;
+  const boucleSofaMaps = caches.boucleFabric;
 
-  const concretePlainMaps = loadPbrSet('concrete-plain', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const polishedConcreteMaps = concretePlainMaps;
-  const garageCeilingMaps = concretePlainMaps;
-
-  const grayPlasterMaps = loadPbrSet('th-gray-plaster', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const wallPlasterMaps = grayPlasterMaps;
-  const ceilingPlasterMaps = grayPlasterMaps;
-
-  const limewashWallMaps = loadPbrSet('th-clean-plaster', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const travertineMaps = loadPbrSet('th-beige-marble-tiles', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-  const boucleSofaMaps = loadPbrSet('porcelain-ramie-fabric', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
-
-  const linenFabricMaps = loadPbrSet('linen-hikari-fabric', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const linenFabricMaps = caches.linenFabric;
   const accentFabricMaps = linenFabricMaps;
   const juteRugMaps = linenFabricMaps;
   const sheerCurtainMaps = linenFabricMaps;
 
-  const cognacLeatherMaps = loadPbrSet('th-brown-leather', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const cognacLeatherMaps = caches.brownLeather;
 
-  const aluminumMatteMaps = loadPbrSet('aluminum-matte', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['albedo', 'normal', 'roughness']
-  });
+  const aluminumMatteMaps = caches.aluminumMatte;
   const matteBlackMetalMaps = aluminumMatteMaps;
   const roofFasciaMaps = aluminumMatteMaps;
 
-  const cabinetPlasticMaps = loadPbrSet('black-plastic', {
-    repeat: [1, 1],
-    anisotropy: 4,
-    maps: ['normal']
-  });
+  const cabinetPlasticMaps = caches.blackPlastic;
   const poolTileMaps = loadPbrSet('concrete-tiles', {
     repeat: [1, 1],
     anisotropy: 4,
@@ -768,37 +1077,32 @@ export function createMaterialLibrary() {
 }
 
 /**
- * Smoothly transition materials + swap pre-cached marble maps between the 3 Interior Style Palettes
+ * Smoothly transition materials + swap pre-cached PBR maps across all 8 Interior Style Palettes
  */
 export function applyMaterialPalette(materials, paletteId = 'moderno', animate = true) {
   if (!materials) return;
   const p = MATERIAL_PALETTES[paletteId] || MATERIAL_PALETTES.moderno;
   const tints = PBR_PALETTE_TINTS[p.id] || PBR_PALETTE_TINTS.moderno;
-  const marbleCaches = ensureMarbleCaches();
+  const presetCfg = PALETTE_PRESET_CONFIG[p.id] || PALETTE_PRESET_CONFIG.moderno;
+  const caches = ensurePaletteMapCaches();
   const dur = animate ? 0.55 : 0;
 
   const swapMapSet = (mat, set) => {
     if (!mat || !set) return;
     let changed = false;
-    if (set.map && mat.map !== set.map) {
-      mat.map = set.map;
-      changed = true;
-    }
-    if (set.normalMap && mat.normalMap !== set.normalMap) {
-      mat.normalMap = set.normalMap;
-      changed = true;
-    }
-    if (set.roughnessMap && mat.roughnessMap !== set.roughnessMap) {
-      mat.roughnessMap = set.roughnessMap;
-      changed = true;
+    for (const slot of ['map', 'normalMap', 'roughnessMap']) {
+      const nextVal = set[slot] ?? null;
+      if (mat[slot] !== nextVal) {
+        mat[slot] = nextVal;
+        changed = true;
+      }
     }
     if (changed) mat.needsUpdate = true;
   };
 
-  swapMapSet(
-    materials.veinedMarble,
-    p.id === 'warmLuxury' ? marbleCaches.darkMarble : marbleCaches.lightMarble
-  );
+  for (const [matKey, cacheKey] of Object.entries(presetCfg.maps)) {
+    swapMapSet(materials[matKey], caches[cacheKey]);
+  }
 
   const tweenColor = (mat, hex) => {
     if (!mat || !mat.color || !hex) return;
@@ -820,6 +1124,31 @@ export function applyMaterialPalette(materials, paletteId = 'moderno', animate =
 
   for (const [key, hex] of Object.entries(tints)) {
     tweenColor(materials[key], hex);
+  }
+
+  const tweenScalars = (mat, props) => {
+    if (!mat || !props) return;
+    gsap.killTweensOf(mat);
+    if (dur === 0) {
+      Object.assign(mat, props);
+    } else {
+      gsap.to(mat, {
+        ...props,
+        duration: dur,
+        ease: 'power2.out',
+        overwrite: 'auto'
+      });
+    }
+  };
+
+  for (const [matKey, scalarProps] of Object.entries(presetCfg.scalars)) {
+    tweenScalars(materials[matKey], scalarProps);
+  }
+
+  if (materials.boardConcrete) {
+    gsap.killTweensOf(materials.boardConcrete);
+    materials.boardConcrete.roughness = 1.0;
+    materials.boardConcrete.metalness = 0.0;
   }
 }
 

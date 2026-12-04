@@ -6,8 +6,37 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import gsap from 'gsap';
 import { createPoolWaterMaterial } from './materials.js';
+import {
+  loadModel,
+  loadInstancedModelParts,
+  collectAssetDisposables,
+  disposeModelCache
+} from './modelLoader.js';
+import { TERRAIN_CONFIG } from './worldData.js';
+
+/**
+ * Deterministic Mediterranean terrain height function.
+ * Flat at TERRAIN_CONFIG.baseY (-0.14) inside r <= 22m, rolling hills 3..16m for r = 40..145m,
+ * and smooth rim taper downward from r = 145..175m below eye horizon.
+ */
+export function getTerrainHeight(x, z) {
+  const r = Math.hypot(x, z);
+  const flatR = TERRAIN_CONFIG.flatRadius;
+  const baseY = TERRAIN_CONFIG.baseY;
+  if (r <= flatR) return baseY;
+  const maxR = TERRAIN_CONFIG.maxRadius;
+  const t = THREE.MathUtils.smoothstep(r, flatR, 65);
+  const outer = THREE.MathUtils.smoothstep(r, 55, 140);
+  const rimTaper = 1 - THREE.MathUtils.smoothstep(r, 145, maxR);
+  const hill =
+    Math.sin(x * 0.032 + 0.5) * Math.cos(z * 0.028 - 0.3) * 6.5 +
+    Math.sin(x * 0.065 - z * 0.045) * 3.2 +
+    4.5;
+  return baseY + (t * 4.5 + outer * 7.5 + t * Math.max(0, hill) * 0.55) * rimTaper - (1 - rimTaper) * 1.8;
+}
 
 export function buildVillaPinar(scene, materials) {
   const root = new THREE.Group();
@@ -28,6 +57,9 @@ export function buildVillaPinar(scene, materials) {
   const exteriorGroup = new THREE.Group();
   exteriorGroup.name = 'ExteriorAndPineForest';
 
+  const modelsGroup = new THREE.Group();
+  modelsGroup.name = 'ExternalModelsGroup';
+
   const practicalLights = [];
   const poolLights = [];
   const colliders = [];
@@ -36,7 +68,20 @@ export function buildVillaPinar(scene, materials) {
   const curtainSpecs = [];
   const instancedExcludes = new Set();
 
-  root.add(architectureGroup, roofGroup, upperWallGroup, furnitureGroup, exteriorGroup);
+  let disposed = false;
+  const loadedModels = {
+    interior: {},
+    garage: {},
+    exteriorInstanced: {}
+  };
+  const modelDisposables = {
+    geometries: new Set(),
+    materials: new Set(),
+    textures: new Set(),
+    instancedMeshes: new Set()
+  };
+
+  root.add(architectureGroup, roofGroup, upperWallGroup, furnitureGroup, exteriorGroup, modelsGroup);
   scene.add(root);
 
   function ensureUv1(geo) {
@@ -76,6 +121,8 @@ export function buildVillaPinar(scene, materials) {
     const isJute = mat === materials.juteRug;
     const isLeather = mat === materials.cognacLeather;
     const isCar = mat === materials.carStealthBlack || mat === materials.carMetallicSilver;
+    const isPineSoil = mat === materials.pineSoil;
+    const isLawn = mat === materials.lawnGrass;
     const isFoliage = mat === materials.pineNeedles || mat === materials.pineShrubLight;
 
     if (isFoliage) {
@@ -91,7 +138,9 @@ export function buildVillaPinar(scene, materials) {
       isPlaster ||
       isConcrete ||
       isPoolTile ||
-      isCeilingOrFascia;
+      isCeilingOrFascia ||
+      isPineSoil ||
+      isLawn;
 
     const ox = useWorldSpace ? wx : 0;
     const oy = useWorldSpace ? wy : 0;
@@ -232,6 +281,9 @@ export function buildVillaPinar(scene, materials) {
           u = horiz * 0.60;
           v = py * 0.60;
         }
+      } else if (isPineSoil || isLawn) {
+        u = px * 0.16;
+        v = pz * 0.16;
       } else {
         const scale = isBoucle
           ? 4.0
@@ -1096,32 +1148,15 @@ export function buildVillaPinar(scene, materials) {
     cushion.rotation.z = 0.08 + (idx % 2) * 0.04;
   });
 
-  // Low Travertine Monolithic Coffee Table + Books + Olive Vase
-  addRoundedBox(furnitureGroup, 1.02, 0.35, 1.42, 0.03, materials.travertine, -5.45, 0.175, -1.72, true, true, true, { uvMode: 'local' });
-  addBox(furnitureGroup, 0.3, 0.045, 0.4, materials.cabinetMatteDark, -5.42, 0.37, -1.38, true, true, false);
-  addCylinder(furnitureGroup, 0.11, 0.08, 0.24, 16, materials.ceramicWhite, -5.48, 0.47, -1.92, true, true);
-  addRoundedBox(furnitureGroup, 0.32, 0.26, 0.32, 0.12, materials.pineNeedles, -5.48, 0.68, -1.92, true, false, false, { preserveUV: true });
-
-  // Two Authentic Jeanneret-Style V-Leg Teak & Bouclé Lounge Armchairs + Cylindrical Side Table
-  [-1.22, -2.25].forEach((az) => {
-    const chair = new THREE.Group();
-    chair.position.set(-6.62, 0, az);
-    chair.rotation.y = Math.PI * 0.12;
-    furnitureGroup.add(chair);
-    const seat = addRoundedBox(chair, 0.68, 0.15, 0.68, 0.05, materials.boucleSofa, 0, 0.38, 0, true, true, false);
-    seat.rotation.z = -0.06;
-    const back = addRoundedBox(chair, 0.14, 0.4, 0.64, 0.05, materials.boucleSofa, -0.25, 0.6, 0, true, true, false);
-    back.rotation.z = 0.18;
-    // Signature A-frame / V-leg wooden arms
-    [-0.33, 0.33].forEach((sideZ) => {
-      addBox(chair, 0.64, 0.045, 0.06, materials.woodBeam, 0, 0.54, sideZ, true, true, false);
-      const frontLeg = addBox(chair, 0.05, 0.56, 0.055, materials.woodBeam, 0.14, 0.27, sideZ, true, true, false);
-      frontLeg.rotation.z = 0.28;
-      const rearLeg = addBox(chair, 0.05, 0.56, 0.055, materials.woodBeam, -0.14, 0.27, sideZ, true, true, false);
-      rearLeg.rotation.z = -0.28;
-    });
+  // Coffee table collider preserved synchronously (mesh replaced asynchronously by modern_coffee_table_01 + ceramic_vase_01)
+  colliders.push({
+    minX: -5.45 - 0.51,
+    maxX: -5.45 + 0.51,
+    minZ: -1.72 - 0.71,
+    maxZ: -1.72 + 0.71
   });
-  addCylinder(furnitureGroup, 0.22, 0.22, 0.46, 20, materials.travertine, -6.58, 0.23, -1.74, true, true);
+  addBox(furnitureGroup, 0.3, 0.045, 0.4, materials.cabinetMatteDark, -5.42, 0.402, -1.38, true, true, false);
+  // 2x Jeanneret armchairs (-6.62, -1.22/-2.25) & cylinder side table (-6.58, -1.74) replaced by modern_arm_chair_01 & side_table_01
 
   // Large Framed Abstract Painting on West Board-Formed Concrete Wall
   addBox(furnitureGroup, 0.05, 1.98, 1.58, materials.matteBlackMetal, -7.43, 1.85, -1.65, true, true, false);
@@ -1137,7 +1172,7 @@ export function buildVillaPinar(scene, materials) {
   addRoundedBox(furnitureGroup, 0.5, 0.06, 2.45, 0.02, materials.woodBeam, -1.79, 0.75, -1.55, true, true, true);
   addBox(furnitureGroup, 0.7, 0.72, 0.14, materials.woodBeam, -2.05, 0.36, -2.35, true, true, false);
   addBox(furnitureGroup, 0.7, 0.72, 0.14, materials.woodBeam, -2.05, 0.36, -0.75, true, true, false);
-  addCylinder(furnitureGroup, 0.14, 0.09, 0.18, 16, materials.ceramicWhite, -2.05, 0.86, -1.65, true, true);
+  // Dining table ceramic vase (-2.05, -1.65) replaced asynchronously by ceramic_vase_01
 
   [-2.35, -1.82, -1.28, -0.75].forEach((dz) => {
     [-2.68, -1.42].forEach((dx, sideIdx) => {
@@ -1186,8 +1221,7 @@ export function buildVillaPinar(scene, materials) {
   faucetMesh.castShadow = true;
   furnitureGroup.add(faucetMesh);
 
-  addCylinder(furnitureGroup, 0.1, 0.08, 0.26, 16, materials.ceramicWhite, 0.25, 1.05, -2.28, true, true);
-  addRoundedBox(furnitureGroup, 0.36, 0.32, 0.36, 0.14, materials.pineNeedles, 0.25, 1.28, -2.28, true, false, false, { preserveUV: true });
+  // Island ceramic vase (0.25, -2.28) replaced asynchronously by ceramic_vase_01
   addBox(furnitureGroup, 0.045, 0.04, 2.1, materials.matteBlackMetal, 0.25, 2.38, -1.55, false, false, false);
   addBox(furnitureGroup, 0.035, 0.02, 2.05, materials.ledWarmStrip, 0.25, 2.35, -1.55, false, false, false);
   // Suspension rods & ceiling canopies anchoring linear pendant to ceiling (y = 3.62)
@@ -1330,21 +1364,7 @@ export function buildVillaPinar(scene, materials) {
     addBox(furnitureGroup, 0.16, 0.035, 0.07, materials.matteBlackMetal, 5.95, 1.12, nz, false, false, false);
   });
 
-  // Sculpted Oak & Bouclé Lounge Armchair + Side Table near Pool View Glass Corner
-  const mChair = new THREE.Group();
-  mChair.position.set(3.38, 0, -2.48);
-  mChair.rotation.y = -Math.PI * 0.24;
-  furnitureGroup.add(mChair);
-  [[-0.27, -0.25], [0.27, -0.25], [-0.27, 0.25], [0.27, 0.25]].forEach(([lx, lz]) => {
-    addCylinder(mChair, 0.022, 0.016, 0.3, 10, materials.woodBeam, lx, 0.15, lz, true, false);
-  });
-  addBox(mChair, 0.58, 0.035, 0.54, materials.woodBeam, 0, 0.3, 0, true, true, false);
-  const mSeat = addRoundedBox(mChair, 0.64, 0.13, 0.62, 0.045, materials.boucleSofa, 0, 0.37, 0.02, true, true, false);
-  mSeat.rotation.x = -0.05;
-  const mBack = addRoundedBox(mChair, 0.64, 0.36, 0.13, 0.045, materials.boucleSofa, 0, 0.55, -0.24, true, true, false);
-  mBack.rotation.x = -0.2;
-  addRoundedBox(mChair, 0.38, 0.16, 0.1, 0.04, materials.accentFabric, 0, 0.48, -0.14, true, true, false);
-  addCylinder(furnitureGroup, 0.18, 0.18, 0.44, 16, materials.woodBeam, 3.92, 0.22, -2.76, true, true);
+  // Master Suite lounge chair (3.38, -2.48) & side table (3.92, -2.76) replaced asynchronously by mid_century_lounge_chair & side_table_01
 
   // Soft Pleated Curtains tucked at outer edges of Master Glass Corner
   buildPleatedCurtain(furnitureGroup, 6.02, 1.65, -3.01, 0.24, 3.25, 'x');
@@ -1632,9 +1652,9 @@ export function buildVillaPinar(scene, materials) {
     });
   }
 
-  // Left Bay: Matte Stealth Black Electric SUV (facing Camera -Z) | Right Bay: Silver Flagship Sedan (facing Doors +Z)
+  // Left Bay: Matte Stealth Black Electric SUV (facing Camera -Z) | Right Bay: car-concept.glb (collider kept synchronously)
   buildLuxuryCar(-6.32, 6.15, materials.carStealthBlack, true, true);
-  buildLuxuryCar(-4.22, 6.15, materials.carMetallicSilver, false, false);
+  colliders.push({ minX: -4.22 - 0.96, maxX: -4.22 + 0.96, minZ: 6.15 - 2.28, maxZ: 6.15 + 2.28 });
 
   // ============================================================================
   // 5. EXTERIOR PATIO FURNITURE, LAWN WITH CUTOUT & MEDITERRANEAN PINE FOREST
@@ -1668,7 +1688,7 @@ export function buildVillaPinar(scene, materials) {
   // --- GROUND & LAWN WITH EXACT RECTANGULAR CUTOUTS FOR VILLA + POOL ---
   // Note: Extrude/Shape in XY rotated -90 deg on X maps Shape (x, y) -> World (x, -y)
   const terrainShape = new THREE.Shape();
-  terrainShape.absarc(0, 0, 145, 0, Math.PI * 2, false);
+  terrainShape.absarc(0, 0, TERRAIN_CONFIG.flatRadius + 0.2, 0, Math.PI * 2, false);
   const villaHole = new THREE.Path();
   // Cut out Villa + Terrace + Pool footprint: X [-7.8..8.7], Z [-9.7..8.9] -> Shape Y [-8.9..9.7]
   villaHole.moveTo(-7.8, -8.9);
@@ -1689,9 +1709,60 @@ export function buildVillaPinar(scene, materials) {
     ensureUv1(groundGeo);
   }
   const groundMesh = new THREE.Mesh(groundGeo, materials.pineSoil);
-  groundMesh.position.y = -0.14;
+  groundMesh.position.y = TERRAIN_CONFIG.baseY;
   groundMesh.receiveShadow = true;
+  groundMesh.castShadow = false;
   exteriorGroup.add(groundMesh);
+
+  // Outer Rolling Mediterranean Hills Terrain Ring (r: 22.0..175.0 m, 24x56 = 2,688 tris)
+  function buildRollingTerrainRingGeo(rInner = TERRAIN_CONFIG.flatRadius, rOuter = TERRAIN_CONFIG.maxRadius, radialSegs = 24, angularSegs = 56) {
+    const vertCount = (radialSegs + 1) * (angularSegs + 1);
+    const positions = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
+    const indices = [];
+
+    let ptr = 0;
+    let uvPtr = 0;
+    for (let ir = 0; ir <= radialSegs; ir++) {
+      const frac = ir / radialSegs;
+      const r = rInner + (rOuter - rInner) * Math.pow(frac, 1.15);
+      for (let ia = 0; ia <= angularSegs; ia++) {
+        const theta = (ia / angularSegs) * Math.PI * 2;
+        const x = Math.cos(theta) * r;
+        const z = Math.sin(theta) * r;
+        const y = getTerrainHeight(x, z);
+        positions[ptr++] = x;
+        positions[ptr++] = y;
+        positions[ptr++] = z;
+        uvs[uvPtr++] = x * 0.16;
+        uvs[uvPtr++] = z * 0.16;
+      }
+    }
+
+    const row = angularSegs + 1;
+    for (let ir = 0; ir < radialSegs; ir++) {
+      for (let ia = 0; ia < angularSegs; ia++) {
+        const a = ir * row + ia;
+        const b = (ir + 1) * row + ia;
+        const c = (ir + 1) * row + (ia + 1);
+        const d = ir * row + (ia + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return ensureUv1(geo);
+  }
+
+  const outerTerrainGeo = buildRollingTerrainRingGeo(TERRAIN_CONFIG.flatRadius, TERRAIN_CONFIG.maxRadius, 24, 56);
+  const outerTerrainMesh = new THREE.Mesh(outerTerrainGeo, materials.pineSoil);
+  outerTerrainMesh.receiveShadow = true;
+  outerTerrainMesh.castShadow = false;
+  exteriorGroup.add(outerTerrainMesh);
 
   // Manicured Green Lawn Ring around Villa + Pool (X: -14..+15, Z: -16..+13 with exact pool/villa cutout)
   const lawnShape = new THREE.Shape();
@@ -1736,48 +1807,109 @@ export function buildVillaPinar(scene, materials) {
     addBox(exteriorGroup, 1.15, 0.045, 0.5, materials.travertine, -2.2, -0.075, 5.75 + s * 0.78, false, true, false);
   }
 
-  // --- ORGANIC MEDITERRANEAN UMBRELLA PINES (Pinus pinea) — Connected Trunks, Branches & Textured Crowns ---
+  // Garage South Concrete & Travertine Apron + Service Stepping Path
+  addBox(exteriorGroup, 4.9, 0.05, 2.42, materials.travertine, -5.25, -0.09, 10.19, false, true, false);
+  addBox(exteriorGroup, 0.16, 0.055, 2.42, materials.boardConcrete, -7.78, -0.088, 10.19, false, true, false);
+  addBox(exteriorGroup, 0.16, 0.055, 2.42, materials.boardConcrete, -2.72, -0.088, 10.19, false, true, false);
+  addBox(exteriorGroup, 5.22, 0.055, 0.16, materials.boardConcrete, -5.25, -0.088, 11.48, false, true, false);
+  addBox(exteriorGroup, 0.78, 0.045, 0.5, materials.travertine, -2.42, -0.075, 10.25, false, true, false);
+
+  // Architectural Planters (Jardineras) with recessed pineSoil beds (top y = 0.38)
+  function buildPlanter(minX, maxX, minZ, maxZ, height = 0.42, wallMat = materials.boardConcrete) {
+    const w = maxX - minX;
+    const d = maxZ - minZ;
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const wallT = 0.09;
+    const midY = height * 0.5;
+    addBox(exteriorGroup, w, height, wallT, wallMat, cx, midY, minZ + wallT * 0.5, true, true, false);
+    addBox(exteriorGroup, w, height, wallT, wallMat, cx, midY, maxZ - wallT * 0.5, true, true, false);
+    addBox(exteriorGroup, wallT, height, d - wallT * 2, wallMat, minX + wallT * 0.5, midY, cz, true, true, false);
+    addBox(exteriorGroup, wallT, height, d - wallT * 2, wallMat, maxX - wallT * 0.5, midY, cz, true, true, false);
+    addBox(exteriorGroup, w - wallT * 2 + 0.01, 0.06, d - wallT * 2 + 0.01, materials.pineSoil, cx, height - 0.07, cz, false, true, false);
+    colliders.push({ minX, maxX, minZ, maxZ });
+  }
+
+  // South Entrance Flank, Garage South-East Flank, Garage West Apron & West Terrace Border planters
+  buildPlanter(-1.35, -0.20, 5.45, 6.05, 0.42, materials.boardConcrete);
+  buildPlanter(1.90, 4.50, 5.45, 6.05, 0.42, materials.boardConcrete);
+  buildPlanter(-3.20, -2.55, 9.00, 9.65, 0.42, materials.boardConcrete);
+  buildPlanter(-8.35, -7.85, 3.20, 8.60, 0.42, materials.boardConcrete);
+  buildPlanter(-6.28, -5.82, -9.50, -5.00, 0.42, materials.travertine);
+
+  // --- ORGANIC MEDITERRANEAN UMBRELLA PINES (Pinus pinea) — Tapered CatmullRom + TubeGeometry ---
   const pineTreesGroup = new THREE.Group();
   pineTreesGroup.name = 'PineTreesGroup';
   exteriorGroup.add(pineTreesGroup);
 
-  const UP_AXIS = new THREE.Vector3(0, 1, 0);
+  function taperTubeGeometry(geo, tubularSegs, radialSegs, rStart, rEnd, vRepeat = 2.5) {
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const rOrig = geo.parameters?.radius || 1.0;
 
-  function createBranchGeo(pStart, pEnd, rStart, rEnd) {
-    const dir = new THREE.Vector3().subVectors(pEnd, pStart);
-    const len = dir.length();
-    const geo = ensureUv1(new THREE.CylinderGeometry(rEnd, rStart, len, 8));
-    const mid = pStart.clone().addScaledVector(dir, 0.5);
-    const quat = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, dir.normalize());
-    const mat4 = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
-    geo.applyMatrix4(mat4);
-    return geo;
+    for (let i = 0; i <= tubularSegs; i++) {
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      const rowStart = i * (radialSegs + 1);
+      for (let j = 0; j < radialSegs; j++) {
+        const idx = rowStart + j;
+        cx += pos.getX(idx);
+        cy += pos.getY(idx);
+        cz += pos.getZ(idx);
+      }
+      cx /= radialSegs;
+      cy /= radialSegs;
+      cz /= radialSegs;
+
+      const t = i / tubularSegs;
+      const targetR = THREE.MathUtils.lerp(rStart, rEnd, t);
+      const scale = targetR / rOrig;
+
+      for (let j = 0; j <= radialSegs; j++) {
+        const idx = rowStart + j;
+        pos.setXYZ(
+          idx,
+          cx + (pos.getX(idx) - cx) * scale,
+          cy + (pos.getY(idx) - cy) * scale,
+          cz + (pos.getZ(idx) - cz) * scale
+        );
+        const origU = uv.getX(idx);
+        const origV = uv.getY(idx);
+        uv.setXY(idx, origV, origU * vRepeat);
+      }
+    }
+
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return ensureUv1(geo);
   }
 
-  function makeOrganicFoliageCluster(rx, ry, rz, seed) {
-    const geo = new THREE.IcosahedronGeometry(1.0, 2);
+  function makeOrganicFoliageCluster(rx, ry, rz, seed, detail = 1) {
+    const geo = new THREE.IcosahedronGeometry(1.0, detail);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vy = pos.getY(i);
       const vz = pos.getZ(i);
       const bump = 1.0 + 0.14 * Math.sin(vx * 3.7 + seed) * Math.cos(vz * 4.1 - seed) + 0.08 * Math.sin(vy * 5.2 + seed);
-      // Flatten underside slightly like authentic Pinus pinea umbrella crown
-      const flatY = vy < 0 ? vy * 0.55 : vy;
+      // Flatten underside like authentic Pinus pinea umbrella crown
+      const flatY = vy < 0 ? vy * 0.52 : vy;
       pos.setXYZ(i, vx * rx * bump, flatY * ry * bump, vz * rz * bump);
     }
     geo.computeVertexNormals();
     return ensureUv1(geo);
   }
 
-  // Cache 3 organic foliage cluster geometries for high FPS
+  // Multi-layer umbrella crown geometries: 1 top wide umbrella (detail 2 = 320 tris) + 2 mid sub-crown pools (detail 1 = 80 tris)
   const foliageGeoPool = [
-    makeOrganicFoliageCluster(2.3, 0.85, 2.2, 1.1),
-    makeOrganicFoliageCluster(1.85, 0.72, 1.75, 2.7),
-    makeOrganicFoliageCluster(1.55, 0.65, 1.5, 4.3)
+    makeOrganicFoliageCluster(2.65, 0.78, 2.55, 1.1, 2),
+    makeOrganicFoliageCluster(1.75, 0.66, 1.68, 2.7, 1),
+    makeOrganicFoliageCluster(1.50, 0.60, 1.45, 4.3, 1)
   ];
 
-  // Near & Midground Umbrella Pines framing Exterior Hero & every Interior Window
+  // Near & Midground Umbrella Pines framing Exterior Hero & every Interior Window (33 trees)
   const pinePositions = [
     [-12.2, -14.2, 1.12], [-14.0, -6.5, 1.24], [-13.2, 0.8, 1.1], [-12.8, 7.6, 1.08],
     [-6.2, -18.2, 1.22], [-1.2, -17.8, 1.28], [4.0, -17.4, 1.22], [9.2, -16.5, 1.18],
@@ -1790,33 +1922,70 @@ export function buildVillaPinar(scene, materials) {
     [4, 22, 1.5], [-10, 22, 1.45], [-22, 16, 1.5], [-25, 2, 1.48], [-24, -10, 1.52]
   ];
 
-  // Canonical merged pine bark geometry (3 trunk segments + 5 branches) -> 1 InstancedMesh
-  const barkSeed = 0.7;
-  const p0 = new THREE.Vector3(0, 0, 0);
-  const p1 = new THREE.Vector3(Math.sin(barkSeed) * 0.14, 2.6, Math.cos(barkSeed) * 0.1);
-  const p2 = new THREE.Vector3(Math.sin(barkSeed + 1.2) * 0.22, 5.3, Math.cos(barkSeed + 1.2) * 0.14);
-  const p3 = new THREE.Vector3(Math.sin(barkSeed + 2.1) * 0.16, 7.2, Math.cos(barkSeed + 2.1) * 0.08);
-  const branchTargets = [
-    new THREE.Vector3(-1.85, 8.7, 0.85),
-    new THREE.Vector3(1.9, 8.65, 0.65),
-    new THREE.Vector3(0.4, 8.85, -1.95),
-    new THREE.Vector3(-0.75, 8.6, -1.45),
-    new THREE.Vector3(0.15, 9.15, 0.35)
+  const PINE_ARCHETYPES = [
+    {
+      trunkPts: [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.09, 2.4, 0.08),
+        new THREE.Vector3(0.22, 5.1, 0.04),
+        new THREE.Vector3(0.14, 7.2, -0.06)
+      ],
+      branchDefs: [
+        [new THREE.Vector3(0.14, 6.85, -0.04), new THREE.Vector3(-0.9, 7.8, 0.45), new THREE.Vector3(-1.95, 8.65, 0.85)],
+        [new THREE.Vector3(0.15, 6.9, -0.05), new THREE.Vector3(1.1, 7.85, 0.35), new THREE.Vector3(1.95, 8.6, 0.65)],
+        [new THREE.Vector3(0.14, 6.95, -0.06), new THREE.Vector3(0.3, 7.9, -1.05), new THREE.Vector3(0.42, 8.8, -1.95)],
+        [new THREE.Vector3(0.12, 6.85, -0.05), new THREE.Vector3(-0.4, 7.75, -0.8), new THREE.Vector3(-0.85, 8.55, -1.45)],
+        [new THREE.Vector3(0.14, 7.05, -0.06), new THREE.Vector3(0.15, 8.15, 0.15), new THREE.Vector3(0.18, 9.1, 0.32)]
+      ],
+      topCrownPos: new THREE.Vector3(0.1, 9.35, -0.1)
+    },
+    {
+      trunkPts: [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(-0.12, 2.5, 0.06),
+        new THREE.Vector3(-0.08, 5.2, 0.16),
+        new THREE.Vector3(0.08, 7.3, 0.05)
+      ],
+      branchDefs: [
+        [new THREE.Vector3(0.06, 6.9, 0.06), new THREE.Vector3(-0.95, 7.9, -0.35), new THREE.Vector3(-1.85, 8.7, -0.75)],
+        [new THREE.Vector3(0.08, 6.95, 0.05), new THREE.Vector3(0.95, 7.85, -0.45), new THREE.Vector3(1.8, 8.65, -0.9)],
+        [new THREE.Vector3(0.06, 7.0, 0.06), new THREE.Vector3(0.25, 7.95, 0.95), new THREE.Vector3(0.45, 8.85, 1.85)],
+        [new THREE.Vector3(0.07, 6.88, 0.05), new THREE.Vector3(-0.55, 7.8, 0.8), new THREE.Vector3(-1.05, 8.58, 1.5)],
+        [new THREE.Vector3(0.08, 7.1, 0.05), new THREE.Vector3(-0.05, 8.2, -0.1), new THREE.Vector3(-0.1, 9.15, -0.2)]
+      ],
+      topCrownPos: new THREE.Vector3(-0.05, 9.4, 0.05)
+    }
   ];
-  const forkBase = p3.clone().add(new THREE.Vector3(0, -0.35, 0));
-  const barkParts = [
-    createBranchGeo(p0, p1, 0.34, 0.28),
-    createBranchGeo(p1, p2, 0.28, 0.22),
-    createBranchGeo(p2, p3, 0.22, 0.16),
-    ...branchTargets.map((endPt) => createBranchGeo(forkBase, endPt, 0.13, 0.055))
-  ];
-  const canonicalBarkGeo = ensureUv1(mergeGeometries(barkParts, false));
-  barkParts.forEach((g) => g.dispose());
 
-  const pineBarkInst = new THREE.InstancedMesh(canonicalBarkGeo, materials.pineBark, pinePositions.length);
-  pineBarkInst.castShadow = true;
-  pineBarkInst.receiveShadow = true;
+  // Strict segment caps: trunk 12x6 (144 tris) + 5 branches 6x5 (300 tris) = <= 444 tris/tree
+  const canonicalBarkGeos = PINE_ARCHETYPES.map((arch) => {
+    const trunkCurve = new THREE.CatmullRomCurve3(arch.trunkPts);
+    const trunkGeo = taperTubeGeometry(
+      new THREE.TubeGeometry(trunkCurve, 12, 0.36, 6, false),
+      12,
+      6,
+      0.36,
+      0.15,
+      2.6
+    );
+    const branchGeos = arch.branchDefs.map((pts) => {
+      const bCurve = new THREE.CatmullRomCurve3(pts);
+      return taperTubeGeometry(
+        new THREE.TubeGeometry(bCurve, 6, 0.14, 5, false),
+        6,
+        5,
+        0.14,
+        0.045,
+        1.2
+      );
+    });
+    const parts = [trunkGeo, ...branchGeos];
+    const merged = ensureUv1(mergeGeometries(parts, false));
+    parts.forEach((g) => g.dispose());
+    return merged;
+  });
 
+  const pineBarkBuckets = [[], []];
   const pineDummy = new THREE.Object3D();
   const clusterDummy = new THREE.Object3D();
   const clusterMatrix = new THREE.Matrix4();
@@ -1824,41 +1993,56 @@ export function buildVillaPinar(scene, materials) {
 
   pinePositions.forEach(([px, pz, sc], pIdx) => {
     const seed = pIdx * 1.73;
-    pineDummy.position.set(px, -0.14, pz);
+    const archIdx = pIdx % PINE_ARCHETYPES.length;
+    const arch = PINE_ARCHETYPES[archIdx];
+    const baseY = getTerrainHeight(px, pz) - (Math.hypot(px, pz) > TERRAIN_CONFIG.flatRadius ? 0.15 : 0.0);
+
+    pineDummy.position.set(px, baseY, pz);
     pineDummy.scale.setScalar(sc);
     pineDummy.rotation.set(0, seed * 1.37, 0);
     pineDummy.updateMatrix();
-    pineBarkInst.setMatrixAt(pIdx, pineDummy.matrix);
+    pineBarkBuckets[archIdx].push(pineDummy.matrix.clone());
 
-    branchTargets.forEach((endPt, bIdx) => {
-      const poolIdx = (bIdx + Math.floor(seed)) % foliageGeoPool.length;
+    // 4 mid sub-crowns (IcosahedronGeometry(1, 1) = 80 tris each)
+    for (let bIdx = 0; bIdx < 4; bIdx++) {
+      const tip = arch.branchDefs[bIdx][2];
+      const poolIdx = (bIdx + pIdx) % 2 === 0 ? 1 : 2;
       const matKey = bIdx % 2 === 0 ? 'pineNeedles' : 'pineShrubLight';
       const bucketKey = `${poolIdx}|${matKey}`;
       if (!pineFoliageBuckets.has(bucketKey)) {
         pineFoliageBuckets.set(bucketKey, { poolIdx, matKey, matrices: [] });
       }
-      clusterDummy.position.copy(endPt).add(new THREE.Vector3(0, 0.35, 0));
-      clusterDummy.rotation.set(0, bIdx * 1.1, 0);
+      clusterDummy.position.set(tip.x, tip.y + 0.25, tip.z);
+      clusterDummy.rotation.set(0, bIdx * 1.15, 0);
       clusterDummy.scale.set(1, 1, 1);
       clusterDummy.updateMatrix();
       clusterMatrix.multiplyMatrices(pineDummy.matrix, clusterDummy.matrix);
       pineFoliageBuckets.get(bucketKey).matrices.push(clusterMatrix.clone());
-    });
+    }
 
-    const crownKey = `0|pineNeedles`;
+    // 1 top wide umbrella crown (IcosahedronGeometry(1, 2) = 320 tris)
+    const crownKey = '0|pineNeedles';
     if (!pineFoliageBuckets.has(crownKey)) {
       pineFoliageBuckets.set(crownKey, { poolIdx: 0, matKey: 'pineNeedles', matrices: [] });
     }
-    clusterDummy.position.set(0.1, 9.35, -0.15);
-    clusterDummy.rotation.set(0, 0, 0);
-    clusterDummy.scale.set(1.28, 0.92, 1.24);
+    clusterDummy.position.copy(arch.topCrownPos);
+    clusterDummy.rotation.set(0, seed * 0.4, 0);
+    clusterDummy.scale.set(1.18, 0.94, 1.14);
     clusterDummy.updateMatrix();
     clusterMatrix.multiplyMatrices(pineDummy.matrix, clusterDummy.matrix);
     pineFoliageBuckets.get(crownKey).matrices.push(clusterMatrix.clone());
   });
-  pineBarkInst.instanceMatrix.needsUpdate = true;
-  pineTreesGroup.add(pineBarkInst);
-  instancedExcludes.add(pineBarkInst);
+
+  pineBarkBuckets.forEach((matrices, archIdx) => {
+    if (!matrices.length) return;
+    const barkInst = new THREE.InstancedMesh(canonicalBarkGeos[archIdx], materials.pineBark, matrices.length);
+    barkInst.castShadow = true;
+    barkInst.receiveShadow = true;
+    matrices.forEach((m, i) => barkInst.setMatrixAt(i, m));
+    barkInst.instanceMatrix.needsUpdate = true;
+    pineTreesGroup.add(barkInst);
+    instancedExcludes.add(barkInst);
+  });
 
   for (const bucket of pineFoliageBuckets.values()) {
     const inst = new THREE.InstancedMesh(
@@ -1874,56 +2058,167 @@ export function buildVillaPinar(scene, materials) {
     instancedExcludes.add(inst);
   }
 
-  // Distant Continuous Forest Tree-Line Silhouette Ring (prevents flat horizon behind windows)
-  const treeLineCount = 64;
-  const treeLineGeo = foliageGeoPool[0];
-  const treeLineInst = new THREE.InstancedMesh(treeLineGeo, materials.pineNeedles, treeLineCount);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < treeLineCount; i++) {
-    const a = (i / treeLineCount) * Math.PI * 2;
-    const rad = 46 + (i % 4) * 9;
-    dummy.position.set(Math.cos(a) * rad, 3.2 + (i % 3) * 1.2, Math.sin(a) * rad);
-    dummy.scale.set(3.2 + (i % 3) * 0.8, 4.4 + (i % 4) * 0.9, 3.2 + (i % 3) * 0.8);
-    dummy.rotation.y = a;
-    dummy.updateMatrix();
-    treeLineInst.setMatrixAt(i, dummy.matrix);
-  }
-  treeLineInst.instanceMatrix.needsUpdate = true;
-  exteriorGroup.add(treeLineInst);
-  instancedExcludes.add(treeLineInst);
-
-  // Mediterranean Shrubs & Rosemary Hedges (InstancedMesh per geometry/material bucket)
-  const shrubPositions = [
-    [-4.6, -10.3], [-3.2, -10.5], [-1.7, -10.4], [-0.2, -10.2], [8.8, -8.6],
-    [9.1, -6.2], [9.2, -2.5], [9.1, 0.2], [-8.4, -2.6], [-8.5, 1.2],
-    [-8.6, 2.8], [-1.3, 6.6], [1.65, 6.35], [5.8, 6.0], [7.4, 6.1],
-    [10.2, -4.0], [10.4, -1.2], [-10.2, -7.8], [-10.5, -1.0]
+  // Double Crown of 48 Distant Horizon Pine Silhouettes (r = 44..105 m, castShadow = false, receiveShadow = false)
+  const horizonCount = 48;
+  const horizonTrunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.15, 3.8, 0.08),
+    new THREE.Vector3(0.05, 8.2, -0.05)
+  ]);
+  const horizonBarkGeo = taperTubeGeometry(
+    new THREE.TubeGeometry(horizonTrunkCurve, 6, 0.35, 5, false),
+    6,
+    5,
+    0.42,
+    0.16,
+    2.2
+  );
+  const horizonCrownGeos = [
+    makeOrganicFoliageCluster(3.2, 1.05, 3.0, 0.9, 1),
+    makeOrganicFoliageCluster(2.4, 0.85, 2.3, 3.1, 1)
   ];
-  const shrubBuckets = new Map();
-  shrubPositions.forEach(([sx, sz], idx) => {
-    const poolIdx = (idx + 1) % 3;
-    const matKey = idx % 2 === 0 ? 'pineNeedles' : 'pineShrubLight';
-    const bKey = `${poolIdx}|${matKey}`;
-    if (!shrubBuckets.has(bKey)) shrubBuckets.set(bKey, { poolIdx, matKey, matrices: [] });
-    dummy.position.set(sx, 0.28, sz);
-    dummy.scale.set(0.45, 0.72, 0.45);
+
+  const horizonBarkInst = new THREE.InstancedMesh(horizonBarkGeo, materials.pineBark, horizonCount);
+  const horizonCrownTopInst = new THREE.InstancedMesh(horizonCrownGeos[0], materials.pineNeedles, horizonCount);
+  const horizonCrownMidInst = new THREE.InstancedMesh(horizonCrownGeos[1], materials.pineShrubLight, horizonCount);
+  horizonBarkInst.castShadow = false;
+  horizonBarkInst.receiveShadow = false;
+  horizonCrownTopInst.castShadow = false;
+  horizonCrownTopInst.receiveShadow = false;
+  horizonCrownMidInst.castShadow = false;
+  horizonCrownMidInst.receiveShadow = false;
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < horizonCount; i++) {
+    const ring = i < 24 ? 0 : 1;
+    const ringIdx = i % 24;
+    const a = ((ringIdx + ring * 0.5) / 24) * Math.PI * 2 + Math.sin(i * 2.1) * 0.07;
+    const rad = ring === 0 ? 44 + (ringIdx % 4) * 6.5 : 74 + (ringIdx % 4) * 8.0;
+    const hx = Math.cos(a) * rad;
+    const hz = Math.sin(a) * rad;
+    const hy = getTerrainHeight(hx, hz) - 0.25;
+    const hScale = ring === 0 ? 1.35 + (ringIdx % 3) * 0.16 : 1.55 + (ringIdx % 3) * 0.2;
+
+    dummy.position.set(hx, hy, hz);
+    dummy.scale.setScalar(hScale);
+    dummy.rotation.set(0, a + i * 0.7, 0);
+    dummy.updateMatrix();
+    horizonBarkInst.setMatrixAt(i, dummy.matrix);
+
+    clusterDummy.position.set(0.05, 8.9, -0.05);
+    clusterDummy.rotation.set(0, i * 0.5, 0);
+    clusterDummy.scale.set(1, 1, 1);
+    clusterDummy.updateMatrix();
+    clusterMatrix.multiplyMatrices(dummy.matrix, clusterDummy.matrix);
+    horizonCrownTopInst.setMatrixAt(i, clusterMatrix);
+
+    clusterDummy.position.set(-0.5, 7.8, 0.35);
+    clusterDummy.rotation.set(0, i * 1.1, 0);
+    clusterDummy.scale.set(1, 1, 1);
+    clusterDummy.updateMatrix();
+    clusterMatrix.multiplyMatrices(dummy.matrix, clusterDummy.matrix);
+    horizonCrownMidInst.setMatrixAt(i, clusterMatrix);
+  }
+  horizonBarkInst.instanceMatrix.needsUpdate = true;
+  horizonCrownTopInst.instanceMatrix.needsUpdate = true;
+  horizonCrownMidInst.instanceMatrix.needsUpdate = true;
+  exteriorGroup.add(horizonBarkInst, horizonCrownTopInst, horizonCrownMidInst);
+  instancedExcludes.add(horizonBarkInst);
+  instancedExcludes.add(horizonCrownTopInst);
+  instancedExcludes.add(horizonCrownMidInst);
+
+  // Trimmed Perimeter Hedges (Instanced low-poly rounded blocks along East & South borders)
+  const hedgeGeo = ensureUv1(new RoundedBoxGeometry(1, 1, 1, 2, 0.14));
+  const hedgeSpecs = [
+    // East border (x = 9.3, z = -8.5..4.8 and z = 6.2..6.8)
+    [9.3, 0.45, -7.2, 0.72, 1.18, 2.6, 0],
+    [9.3, 0.45, -4.4, 0.72, 1.18, 2.6, 0],
+    [9.3, 0.45, -1.6, 0.72, 1.18, 2.6, 0],
+    [9.3, 0.45, 1.2, 0.72, 1.18, 2.6, 0],
+    [9.3, 0.45, 3.8, 0.72, 1.18, 2.2, 0],
+    [9.3, 0.45, 6.5, 0.72, 1.12, 1.1, 0],
+    // South border (z = 7.45, x = 0.0..8.6)
+    [0.8, 0.42, 7.45, 2.2, 1.08, 0.68, 1],
+    [3.3, 0.42, 7.45, 2.2, 1.08, 0.68, 1],
+    [5.8, 0.42, 7.45, 2.2, 1.08, 0.68, 1],
+    [8.1, 0.42, 7.45, 1.8, 1.08, 0.68, 1]
+  ];
+  const hedgeBuckets = [[], []];
+  hedgeSpecs.forEach(([hx, hy, hz, sx, sy, sz], idx) => {
+    dummy.position.set(hx, hy, hz);
+    dummy.scale.set(sx, sy, sz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    hedgeBuckets[idx % 2].push(dummy.matrix.clone());
+  });
+  hedgeBuckets.forEach((mats, bIdx) => {
+    if (!mats.length) return;
+    const hedgeInst = new THREE.InstancedMesh(
+      hedgeGeo,
+      bIdx === 0 ? materials.pineNeedles : materials.pineShrubLight,
+      mats.length
+    );
+    hedgeInst.castShadow = true;
+    hedgeInst.receiveShadow = true;
+    mats.forEach((m, i) => hedgeInst.setMatrixAt(i, m));
+    hedgeInst.instanceMatrix.needsUpdate = true;
+    exteriorGroup.add(hedgeInst);
+    instancedExcludes.add(hedgeInst);
+  });
+
+  // Varied Mediterranean Bushes (IcosahedronGeometry(1, 1) = 80 tris, scales 0.38..0.85)
+  const bushGeo = makeOrganicFoliageCluster(1.0, 0.72, 1.0, 1.9, 1);
+  const shrubSpecs = [
+    [-4.6, -10.3, 0.62], [-3.2, -10.5, 0.48], [-1.7, -10.4, 0.72], [-0.2, -10.2, 0.55],
+    [8.8, -8.6, 0.68], [9.1, -6.2, 0.45], [9.2, -2.5, 0.78], [9.1, 0.2, 0.52],
+    [-8.4, -2.6, 0.66], [-8.5, 1.2, 0.44], [-8.6, 2.8, 0.60], [-1.3, 6.6, 0.42],
+    [1.65, 6.35, 0.58], [5.8, 6.0, 0.64], [7.4, 6.1, 0.46], [10.2, -4.0, 0.82],
+    [10.4, -1.2, 0.75], [-10.2, -7.8, 0.84], [-10.5, -1.0, 0.70]
+  ];
+  // Compact botanical bushes inside the 5 narrow architectural planters (radius <= 0.16m at y = 0.38)
+  const planterBushSpecs = [
+    // South Entrance East planter (-1.35..-0.20, 5.45..6.05)
+    [-1.02, 5.75, 0.16], [-0.52, 5.75, 0.15],
+    // South Bathrooms planter (1.90..4.50, 5.45..6.05)
+    [2.35, 5.75, 0.15], [2.95, 5.75, 0.16], [3.55, 5.75, 0.15], [4.10, 5.75, 0.15],
+    // Garage South-East planter (-3.20..-2.55, 9.00..9.65)
+    [-2.875, 9.325, 0.17],
+    // Garage West Apron planter (-8.35..-7.85, 3.20..8.60, inner width 0.32m)
+    [-8.10, 3.85, 0.12], [-8.10, 4.70, 0.13], [-8.10, 5.55, 0.12],
+    [-8.10, 6.40, 0.13], [-8.10, 7.25, 0.12], [-8.10, 8.05, 0.13],
+    // West Terrace Border planter (-6.28..-5.82, -9.50..-5.00, inner width 0.28m)
+    [-6.05, -8.95, 0.11], [-6.05, -8.10, 0.12], [-6.05, -7.25, 0.11],
+    [-6.05, -6.40, 0.12], [-6.05, -5.55, 0.11]
+  ];
+  const shrubBuckets = [[], []];
+  shrubSpecs.forEach(([sx, sz, sc], idx) => {
+    dummy.position.set(sx, -0.10 + sc * 0.42, sz);
+    dummy.scale.set(sc, sc * 0.92, sc);
     dummy.rotation.set(0, idx * 0.9, 0);
     dummy.updateMatrix();
-    shrubBuckets.get(bKey).matrices.push(dummy.matrix.clone());
+    shrubBuckets[idx % 2].push(dummy.matrix.clone());
   });
-  for (const bucket of shrubBuckets.values()) {
+  planterBushSpecs.forEach(([px, pz, rad], idx) => {
+    dummy.position.set(px, 0.38 + rad * 0.65, pz);
+    dummy.scale.set(rad, rad * 1.15, rad);
+    dummy.rotation.set(0, idx * 1.15, 0);
+    dummy.updateMatrix();
+    shrubBuckets[idx % 2].push(dummy.matrix.clone());
+  });
+  shrubBuckets.forEach((mats, bIdx) => {
+    if (!mats.length) return;
     const shrubInst = new THREE.InstancedMesh(
-      foliageGeoPool[bucket.poolIdx],
-      materials[bucket.matKey],
-      bucket.matrices.length
+      bushGeo,
+      bIdx === 0 ? materials.pineNeedles : materials.pineShrubLight,
+      mats.length
     );
     shrubInst.castShadow = true;
     shrubInst.receiveShadow = true;
-    bucket.matrices.forEach((m, i) => shrubInst.setMatrixAt(i, m));
+    mats.forEach((m, i) => shrubInst.setMatrixAt(i, m));
     shrubInst.instanceMatrix.needsUpdate = true;
     exteriorGroup.add(shrubInst);
     instancedExcludes.add(shrubInst);
-  }
+  });
 
   // Ornamental Grass Tufts (Stipa / Pennisetum) -> single InstancedMesh (84 blades)
   const grassBladeGeo = ensureUv1(new THREE.ConeGeometry(0.035, 0.75, 4));
@@ -2092,7 +2387,7 @@ export function buildVillaPinar(scene, materials) {
   mergeStaticGroup(roofGroup);
   mergeStaticGroup(exteriorGroup, {
     excludeNodes: new Set([pineTreesGroup]),
-    excludeMeshes: new Set([poolWaterMesh, groundMesh, ...instancedExcludes])
+    excludeMeshes: new Set([poolWaterMesh, groundMesh, outerTerrainMesh, ...instancedExcludes])
   });
   mergeStaticGroup(furnitureGroup, {
     excludeMeshes: instancedExcludes
@@ -2107,6 +2402,369 @@ export function buildVillaPinar(scene, materials) {
     if (g && !liveGeos.has(g)) g.dispose();
   }
   disposedSourceGeos.clear();
+
+  // ============================================================================
+  // 5C. R1 ASYNC EXTERNAL .GLB/.GLTF LOADER & INSTANCED FLORA MOUNTING
+  // ============================================================================
+  function disposeTemporaryDisposables(reg) {
+    for (const im of reg.instancedMeshes) im?.dispose?.();
+    for (const g of reg.geometries) g?.dispose?.();
+    for (const t of reg.textures) t?.dispose?.();
+    for (const m of reg.materials) m?.dispose?.();
+  }
+
+  function createContactShadowQuad(cx, cz, width, depth, y = 0.024) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(10, 12, 16, 0.62)');
+    grad.addColorStop(0.6, 'rgba(10, 12, 16, 0.28)');
+    grad.addColorStop(1, 'rgba(10, 12, 16, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = ensureUv1(new THREE.PlaneGeometry(width, depth));
+    geo.rotateX(-Math.PI * 0.5);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false
+    });
+    const quad = new THREE.Mesh(geo, mat);
+    quad.position.set(cx, y, cz);
+    quad.renderOrder = 1;
+    aoExcludeMeshes.push(quad);
+    modelsGroup.add(quad);
+    modelDisposables.geometries.add(geo);
+    modelDisposables.materials.add(mat);
+    modelDisposables.textures.add(tex);
+    return quad;
+  }
+
+  async function mountNormalizedModel(bucket, key, url, normalizeOptions, placement = {}) {
+    const model = await loadModel(url, normalizeOptions);
+    if (disposed) {
+      const tmp = { geometries: new Set(), materials: new Set(), textures: new Set(), instancedMeshes: new Set() };
+      collectAssetDisposables(model, tmp);
+      disposeTemporaryDisposables(tmp);
+      return null;
+    }
+
+    const holder = new THREE.Group();
+    holder.name = key;
+    const alignGroup = new THREE.Group();
+    alignGroup.add(model);
+    holder.add(alignGroup);
+    holder.updateMatrixWorld(true);
+
+    const { x = 0, z = 0, rotY = 0, alignAxis = null, wallFlushZ = null, scaleX = 1 } = placement;
+    if (alignAxis === 'z' || alignAxis === 'x') {
+      const initBox = new THREE.Box3().setFromObject(alignGroup);
+      const initSize = new THREE.Vector3();
+      initBox.getSize(initSize);
+      if (alignAxis === 'z' && initSize.x > initSize.z) {
+        alignGroup.rotation.y += Math.PI * 0.5;
+      } else if (alignAxis === 'x' && initSize.z > initSize.x) {
+        alignGroup.rotation.y += Math.PI * 0.5;
+      }
+    }
+
+    if (scaleX !== 1) {
+      holder.scale.x *= scaleX;
+    }
+    holder.rotation.y += rotY;
+    holder.updateMatrixWorld(true);
+    const rotBox = new THREE.Box3().setFromObject(holder);
+    const rotSize = new THREE.Vector3();
+    rotBox.getSize(rotSize);
+
+    const resolvedZ = typeof wallFlushZ === 'number' ? wallFlushZ - rotSize.z * 0.5 : z;
+    holder.position.set(x, 0, resolvedZ);
+    holder.updateMatrixWorld(true);
+    holder.userData.groundedBox = new THREE.Box3().setFromObject(holder);
+
+    collectAssetDisposables(holder, modelDisposables);
+    modelsGroup.add(holder);
+    bucket[key] = holder;
+    return holder;
+  }
+
+  const simplifyModifier = new SimplifyModifier();
+
+  async function mountInstancedExteriorAsset(key, url, normalizeOptions, placements) {
+    const { simplifyRatio = 0, ...loaderOpts } = normalizeOptions;
+    const parts = await loadInstancedModelParts(url, {
+      ...loaderOpts,
+      groundY: 0,
+      castShadow: false,
+      receiveShadow: true,
+      preserveTransmission: false
+    });
+    if (disposed) {
+      const tmp = { geometries: new Set(), materials: new Set(), textures: new Set(), instancedMeshes: new Set() };
+      collectAssetDisposables(parts, tmp);
+      disposeTemporaryDisposables(tmp);
+      return [];
+    }
+
+    if (simplifyRatio > 0) {
+      for (const part of parts) {
+        const prevGeo = part.geometry;
+        const vCount = prevGeo?.attributes?.position?.count || 0;
+        if (vCount > 200) {
+          try {
+            const simp = await simplifyModifier.modify(prevGeo, Math.floor(vCount * simplifyRatio));
+            if (disposed) {
+              simp?.dispose?.();
+              const tmp = { geometries: new Set(), materials: new Set(), textures: new Set(), instancedMeshes: new Set() };
+              collectAssetDisposables(parts, tmp);
+              disposeTemporaryDisposables(tmp);
+              return [];
+            }
+            if (simp?.attributes?.position?.count > 0) {
+              ensureUv1(simp);
+              part.geometry = simp;
+              // Register replaced geometry for disposal on teardown without mutating shared template while live
+              if (prevGeo && prevGeo !== simp) {
+                modelDisposables.geometries.add(prevGeo);
+              }
+            }
+          } catch (err) {
+            console.warn(`[R1] Simplify skipped for ${key}:`, err);
+          }
+        }
+      }
+    }
+
+    const instMeshes = [];
+    const instDummy = new THREE.Object3D();
+    const instMatrix = new THREE.Matrix4();
+
+    for (const part of parts) {
+      const inst = new THREE.InstancedMesh(part.geometry, part.material, placements.length);
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      for (let i = 0; i < placements.length; i++) {
+        const [px, py, pz, sc, rotY] = placements[i];
+        instDummy.position.set(px, py, pz);
+        instDummy.rotation.set(0, rotY, 0);
+        instDummy.scale.setScalar(sc);
+        instDummy.updateMatrix();
+        instMatrix.multiplyMatrices(instDummy.matrix, part.localMatrix);
+        inst.setMatrixAt(i, instMatrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingBox();
+      inst.computeBoundingSphere();
+      exteriorGroup.add(inst);
+      instMeshes.push(inst);
+      modelDisposables.instancedMeshes.add(inst);
+    }
+
+    collectAssetDisposables(parts, modelDisposables);
+    loadedModels.exteriorInstanced[key] = instMeshes;
+    return instMeshes;
+  }
+
+  function loadAndMountExternalModels() {
+    const isOnLawn = (x, z) => x >= -14.5 && x <= 15.0 && z >= -16.5 && z <= 13.5;
+    const groundExtY = (x, z) => (isOnLawn(x, z) ? -0.1 : getTerrainHeight(x, z));
+
+    const coffeeTablePromise = mountNormalizedModel(
+      loadedModels.interior,
+      'modern_coffee_table_01',
+      'assets/models/interior/modern_coffee_table_01/modern_coffee_table_01_1k.gltf',
+      { targetHeight: 0.36, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+      { x: -5.45, z: -1.72, rotY: Math.PI * 0.5 }
+    ).catch((err) => {
+      console.warn('[R1] Failed to load modern_coffee_table_01:', err);
+      return null;
+    });
+
+    const coffeeVasePromise = coffeeTablePromise.then((coffeeTable) => {
+      if (disposed) return null;
+      const topY = coffeeTable?.userData?.groundedBox?.max?.y;
+      const groundY = Number.isFinite(topY) ? topY : 0.38;
+      return mountNormalizedModel(
+        loadedModels.interior,
+        'ceramic_vase_01_coffee',
+        'assets/models/interior/ceramic_vase_01/ceramic_vase_01_1k.gltf',
+        { targetHeight: 0.26, groundY, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -5.48, z: -1.92, rotY: 0.35 }
+      );
+    });
+
+    const tasks = [
+      coffeeTablePromise,
+      coffeeVasePromise,
+      mountNormalizedModel(
+        loadedModels.interior,
+        'modern_arm_chair_01_a',
+        'assets/models/interior/modern_arm_chair_01/modern_arm_chair_01_1k.gltf',
+        { targetHeight: 0.80, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -6.55, z: -0.78, rotY: Math.PI * 0.16 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'modern_arm_chair_01_b',
+        'assets/models/interior/modern_arm_chair_01/modern_arm_chair_01_1k.gltf',
+        { targetHeight: 0.80, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -6.55, z: -2.68, rotY: Math.PI * 0.08 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'side_table_01_living',
+        'assets/models/interior/side_table_01/side_table_01_1k.gltf',
+        { targetHeight: 0.45, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -6.62, z: -1.73, rotY: 0 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'side_table_01_suite',
+        'assets/models/interior/side_table_01/side_table_01_1k.gltf',
+        { targetHeight: 0.44, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: 3.92, z: -2.86, rotY: 0.4 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'steel_frame_shelves_03',
+        'assets/models/interior/steel_frame_shelves_03/steel_frame_shelves_03_1k.gltf',
+        { targetHeight: 1.85, groundY: 0.0, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -6.35, rotY: 0, alignAxis: 'x', wallFlushZ: 0.49 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'mid_century_lounge_chair',
+        'assets/models/interior/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf',
+        { targetHeight: 0.78, groundY: 0.02, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: 3.30, z: -2.02, rotY: -Math.PI * 0.24 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'ceramic_vase_01_dining',
+        'assets/models/interior/ceramic_vase_01/ceramic_vase_01_1k.gltf',
+        { targetHeight: 0.26, groundY: 0.78, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -2.05, z: -1.65, rotY: 1.1 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'ceramic_vase_01_island',
+        'assets/models/interior/ceramic_vase_01/ceramic_vase_01_1k.gltf',
+        { targetHeight: 0.26, groundY: 0.925, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: 0.25, z: -2.28, rotY: -0.6 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'potted_plant_04_living',
+        'assets/models/interior/potted_plant_04/potted_plant_04_1k.gltf',
+        { targetHeight: 0.95, groundY: 0.0, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -6.85, z: -3.38, rotY: 0.5 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'potted_plant_04_office',
+        'assets/models/interior/potted_plant_04/potted_plant_04_1k.gltf',
+        { targetHeight: 0.82, groundY: 0.0, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -7.05, z: 1.05, rotY: 1.8 }
+      ),
+      mountNormalizedModel(
+        loadedModels.interior,
+        'potted_plant_04_foyer',
+        'assets/models/interior/potted_plant_04/potted_plant_04_1k.gltf',
+        { targetHeight: 0.80, groundY: 0.01, castShadow: true, receiveShadow: true, preserveTransmission: false },
+        { x: -1.82, z: 4.08, rotY: -0.9 }
+      ),
+      mountNormalizedModel(
+        loadedModels.garage,
+        'car_concept',
+        'assets/models/garage/car-concept.glb',
+        { targetLength: 4.10, groundY: 0.02, castShadow: false, receiveShadow: true, preserveTransmission: false },
+        { x: -4.30, z: 6.15, alignAxis: 'z', scaleX: 0.76, rotY: 0 }
+      ).then((car) => {
+        if (car && !disposed) {
+          createContactShadowQuad(-4.30, 6.15, 2.0, 4.25, 0.024);
+        }
+        return car;
+      }),
+      // Exterior Instanced .gltf Flora & Rocks (added after mergeStaticGroup(exteriorGroup))
+      mountInstancedExteriorAsset(
+        'fern_02',
+        'assets/models/exterior/fern_02/fern_02_1k.gltf',
+        { targetHeight: 0.55 },
+        [
+          [-11.2, groundExtY(-11.2, -13.2), -13.2, 1.05, 0.4],
+          [-13.0, groundExtY(-13.0, -7.2), -7.2, 1.22, 1.7],
+          [-12.2, groundExtY(-12.2, -2.2), -2.2, 0.92, 2.9],
+          [-11.8, groundExtY(-11.8, 1.4), 1.4, 1.14, 0.9],
+          [-11.6, groundExtY(-11.6, 6.2), 6.2, 0.85, 4.1],
+          [-6.8, groundExtY(-6.8, -16.8), -16.8, 1.28, 2.2],
+          [-1.8, groundExtY(-1.8, -16.2), -16.2, 1.08, 5.1],
+          [3.6, groundExtY(3.6, -16.0), -16.0, 1.18, 1.2],
+          [8.8, groundExtY(8.8, -14.8), -14.8, 0.96, 3.6],
+          [12.0, groundExtY(12.0, -10.8), -10.8, 1.12, 0.7],
+          [12.2, groundExtY(12.2, -4.6), -4.6, 0.88, 4.8],
+          [11.8, groundExtY(11.8, 1.4), 1.4, 1.25, 2.5]
+        ]
+      ),
+      mountInstancedExteriorAsset(
+        'shrub_sorrel_01',
+        'assets/models/exterior/shrub_sorrel_01/shrub_sorrel_01_1k.gltf',
+        { targetHeight: 0.45 },
+        [
+          [-11.4, groundExtY(-11.4, -10.2), -10.2, 1.05, 0.5],
+          [-11.2, groundExtY(-11.2, -4.8), -4.8, 1.15, 2.1],
+          [-11.0, groundExtY(-11.0, 3.8), 3.8, 0.95, 1.4],
+          [-10.8, groundExtY(-10.8, 9.2), 9.2, 1.10, 3.8],
+          [-1.2, groundExtY(-1.2, -13.2), -13.2, 1.20, 0.9],
+          [4.8, groundExtY(4.8, -13.4), -13.4, 0.92, 4.4],
+          [11.6, groundExtY(11.6, -7.8), -7.8, 1.12, 2.7],
+          [11.6, groundExtY(11.6, -1.8), -1.8, 0.96, 5.3],
+          [11.4, groundExtY(11.4, 5.2), 5.2, 1.04, 1.9],
+          [3.6, groundExtY(3.6, 10.6), 10.6, 1.18, 3.1]
+        ]
+      ),
+      mountInstancedExteriorAsset(
+        'anthurium_botany_01',
+        'assets/models/exterior/anthurium_botany_01/anthurium_botany_01_1k.gltf',
+        { targetHeight: 0.52, simplifyRatio: 0.85 },
+        [
+          [-10.8, groundExtY(-10.8, -7.5), -7.5, 0.95, 0.6],
+          [-10.6, groundExtY(-10.6, -0.4), -0.4, 1.08, 2.4],
+          [-10.6, groundExtY(-10.6, 7.2), 7.2, 0.92, 4.2],
+          [-4.2, groundExtY(-4.2, -14.8), -14.8, 1.04, 1.1],
+          [2.2, groundExtY(2.2, -14.6), -14.6, 1.12, 3.3],
+          [11.4, groundExtY(11.4, -12.6), -12.6, 0.98, 5.0],
+          [11.5, groundExtY(11.5, 2.2), 2.2, 1.06, 1.7],
+          [7.4, groundExtY(7.4, 10.2), 10.2, 0.90, 2.9]
+        ]
+      ),
+      mountInstancedExteriorAsset(
+        'rock_07',
+        'assets/models/exterior/rock_07/rock_07_1k.gltf',
+        { targetHeight: 0.85, simplifyRatio: 0.45 },
+        [
+          [-11.5, getTerrainHeight(-11.5, -13.0) - 0.08, -13.0, 1.15, 0.8],
+          [11.8, getTerrainHeight(11.8, -11.5) - 0.08, -11.5, 1.28, 2.3],
+          [-13.8, getTerrainHeight(-13.8, 3.8) - 0.08, 3.8, 0.92, 4.7]
+        ]
+      )
+    ];
+
+    return Promise.allSettled(tasks).then((results) => {
+      for (const r of results) {
+        if (r.status === 'rejected') {
+          console.warn('[R1] Asset mount error:', r.reason);
+        }
+      }
+      return loadedModels;
+    });
+  }
+
+  const modelsPromise = loadAndMountExternalModels();
 
   // ============================================================================
   // 6. INTERIOR PRACTICAL LIGHTS (Activated at Sunset & Night)
@@ -2149,7 +2807,8 @@ export function buildVillaPinar(scene, materials) {
   }
 
   function dispose() {
-    const geos = new Set();
+    disposed = true;
+    const geos = new Set(modelDisposables.geometries);
     root.traverse((obj) => {
       if (obj.isMesh && obj.geometry) {
         geos.add(obj.geometry);
@@ -2158,11 +2817,30 @@ export function buildVillaPinar(scene, materials) {
         obj.dispose();
       }
     });
+    for (const im of modelDisposables.instancedMeshes) {
+      if (typeof im?.dispose === 'function') im.dispose();
+    }
     for (const g of foliageGeoPool) geos.add(g);
+    for (const g of canonicalBarkGeos) geos.add(g);
+    geos.add(horizonBarkGeo);
+    for (const g of horizonCrownGeos) geos.add(g);
+    geos.add(hedgeGeo);
+    geos.add(bushGeo);
     geos.add(grassBladeGeo);
     for (const g of geos) {
       g?.dispose();
     }
+    for (const tex of modelDisposables.textures) {
+      tex?.dispose();
+    }
+    for (const mat of modelDisposables.materials) {
+      mat?.dispose();
+    }
+    modelDisposables.geometries.clear();
+    modelDisposables.materials.clear();
+    modelDisposables.textures.clear();
+    modelDisposables.instancedMeshes.clear();
+    disposeModelCache();
     poolWaterMaterial?.dispose();
     aoExcludeMeshes.length = 0;
     interactiveDoors.length = 0;
@@ -2181,6 +2859,10 @@ export function buildVillaPinar(scene, materials) {
     upperWallGroup,
     furnitureGroup,
     exteriorGroup,
+    modelsGroup,
+    modelsPromise,
+    loadedModels,
+    getTerrainHeight,
     poolWaterMaterial,
     practicalLights,
     poolLights,
